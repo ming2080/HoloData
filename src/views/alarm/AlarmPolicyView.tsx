@@ -3,242 +3,10 @@ import {
   Sliders, Plus, Check, Bell, Shield, Filter, Search, 
   Edit3, Eye, Trash2, X, ChevronLeft, ChevronRight, CheckCircle2, Zap, AlertTriangle
 } from 'lucide-react';
-import { AlarmRule } from '../../types';
+import { AlarmRule, type AlarmFilterRuleItem } from '../../types';
+import { INITIAL_FILTER_RULES_LIST, calcPolicyKpis, countRulesBySeverity } from '../../data/alarmPolicy';
 
-export interface AlarmFilterRuleItem {
-  id: string;
-  ruleCode: string;
-  contentPattern: string;  // 告警内容匹配 (e.g. 服务器内存溢出告警过滤)
-  sourcePattern: string;   // 告警源 (e.g. web-server-*.tj.node)
-  severity: '重大' | '严重' | '一般' | '轻微' | '消息';
-  status: '已启用' | '已停用';
-  addTime: string;         // 添加时间 (2026)
-  filterAction: string;    // 过滤策略 (静音 / 抑制 / 延迟合并)
-  suppressedCount: number; // 累计静音告警数
-}
 
-const INITIAL_FILTER_RULES_LIST: AlarmFilterRuleItem[] = [
-  {
-    id: 'RULE-2026-001',
-    ruleCode: 'FLT-001',
-    contentPattern: '服务器内存溢出告警',
-    sourcePattern: 'web-server-*.tj.node',
-    severity: '严重',
-    status: '已启用',
-    addTime: '2026/10/15 09:30:00',
-    filterAction: '分钟级阈值抑制',
-    suppressedCount: 1240,
-  },
-  {
-    id: 'RULE-2026-002',
-    ruleCode: 'FLT-002',
-    contentPattern: '设备告警',
-    sourcePattern: 'rfid-reader-gate-*',
-    severity: '重大',
-    status: '已启用',
-    addTime: '2026/10/18 14:20:00',
-    filterAction: '30秒闪断静音',
-    suppressedCount: 3850,
-  },
-  {
-    id: 'RULE-2026-003',
-    ruleCode: 'FLT-003',
-    contentPattern: '服务器内存溢出告警',
-    sourcePattern: 'rfid-antenna-array-*',
-    severity: '消息',
-    status: '已启用',
-    addTime: '2026/10/22 11:15:00',
-    filterAction: '平滑滤波抑制',
-    suppressedCount: 680,
-  },
-  {
-    id: 'RULE-2026-004',
-    ruleCode: 'FLT-004',
-    contentPattern: '设备告警',
-    sourcePattern: 'db-cluster-master-*',
-    severity: '严重',
-    status: '已启用',
-    addTime: '2026/10/25 16:40:00',
-    filterAction: '5秒内自动静音',
-    suppressedCount: 920,
-  },
-  {
-    id: 'RULE-2026-005',
-    ruleCode: 'FLT-005',
-    contentPattern: 'PoE网口物理链路丢包',
-    sourcePattern: 'edge-controller-master-*',
-    severity: '轻微',
-    status: '已启用',
-    addTime: '2026/10/28 10:05:00',
-    filterAction: '告警合并汇总',
-    suppressedCount: 2150,
-  },
-  {
-    id: 'RULE-2026-006',
-    ruleCode: 'FLT-006',
-    contentPattern: 'Kafka 消息积压量过高',
-    sourcePattern: 'kafka-broker-*.tj.cluster',
-    severity: '一般',
-    status: '已启用',
-    addTime: '2026/10/30 08:50:00',
-    filterAction: '重平衡窗口抑制',
-    suppressedCount: 1480,
-  },
-  {
-    id: 'RULE-2026-007',
-    ruleCode: 'FLT-007',
-    contentPattern: '设备芯片温度过高告警',
-    sourcePattern: 'rv-coder-allinone-*',
-    severity: '消息',
-    status: '已启用',
-    addTime: '2026/11/01 15:12:00',
-    filterAction: '低于60°C静音',
-    suppressedCount: 410,
-  },
-  {
-    id: 'RULE-2026-008',
-    ruleCode: 'FLT-008',
-    contentPattern: 'Redis 缓存命中率异常下降',
-    sourcePattern: 'redis-cluster-node-*',
-    severity: '轻微',
-    status: '已停用',
-    addTime: '2026/11/02 17:30:00',
-    filterAction: '启动窗口过滤',
-    suppressedCount: 0,
-  },
-  {
-    id: 'RULE-2026-009',
-    ruleCode: 'FLT-009',
-    contentPattern: '服务器 CPU 利用率持续 > 95%',
-    sourcePattern: 'k8s-node-worker-*',
-    severity: '严重',
-    status: '已启用',
-    addTime: '2026/11/03 12:00:00',
-    filterAction: 'Crontab 窗口静音',
-    suppressedCount: 890,
-  },
-  {
-    id: 'RULE-2026-010',
-    ruleCode: 'FLT-010',
-    contentPattern: '光纤交换机端口链路闪断',
-    sourcePattern: 'sw-san-cisco-*',
-    severity: '重大',
-    status: '已启用',
-    addTime: '2026/11/04 09:10:00',
-    filterAction: '双路备份抑制',
-    suppressedCount: 320,
-  },
-  {
-    id: 'RULE-2026-011',
-    ruleCode: 'FLT-011',
-    contentPattern: '存储阵列坏道 ECC 纠错告警',
-    sourcePattern: 'san-storage-pool-*',
-    severity: '一般',
-    status: '已启用',
-    addTime: '2026/11/04 14:00:00',
-    filterAction: '维护期静音',
-    suppressedCount: 510,
-  },
-  {
-    id: 'RULE-2026-012',
-    ruleCode: 'FLT-012',
-    contentPattern: 'API 接口响应延迟超 2000ms',
-    sourcePattern: 'gateway-nginx-*',
-    severity: '轻微',
-    status: '已启用',
-    addTime: '2026/11/04 18:25:00',
-    filterAction: '限流队列抑制',
-    suppressedCount: 4200,
-  },
-  {
-    id: 'RULE-2026-013',
-    ruleCode: 'FLT-013',
-    contentPattern: '服务器磁盘空间不足告警 (>90%)',
-    sourcePattern: 'log-analytics-node-*',
-    severity: '严重',
-    status: '已启用',
-    addTime: '2026/11/05 08:30:00',
-    filterAction: '自动轮转抑制',
-    suppressedCount: 740,
-  },
-  {
-    id: 'RULE-2026-014',
-    ruleCode: 'FLT-014',
-    contentPattern: 'RFID 标签高频重复读取去重',
-    sourcePattern: 'rfid-reader-gate-08',
-    severity: '消息',
-    status: '已启用',
-    addTime: '2026/11/05 10:15:00',
-    filterAction: '毫秒级去重',
-    suppressedCount: 15600,
-  },
-  {
-    id: 'RULE-2026-015',
-    ruleCode: 'FLT-015',
-    contentPattern: '核心路由器 UPS 电压微幅抖动',
-    sourcePattern: 'router-core-huawei-*',
-    severity: '重大',
-    status: '已停用',
-    addTime: '2026/11/05 11:50:00',
-    filterAction: '稳压静音',
-    suppressedCount: 0,
-  },
-  {
-    id: 'RULE-2026-016',
-    ruleCode: 'FLT-016',
-    contentPattern: 'MySQL 慢查询批处理时段告警',
-    sourcePattern: 'db-cluster-slave-*',
-    severity: '一般',
-    status: '已启用',
-    addTime: '2026/11/05 13:40:00',
-    filterAction: '夜间批处理静音',
-    suppressedCount: 1120,
-  },
-  {
-    id: 'RULE-2026-017',
-    ruleCode: 'FLT-017',
-    contentPattern: '机房防爆电磁波瞬态噪声过滤',
-    sourcePattern: 'cabinet-sensor-rack-*',
-    severity: '轻微',
-    status: '已启用',
-    addTime: '2026/11/05 15:20:00',
-    filterAction: '带通滤波降噪',
-    suppressedCount: 2340,
-  },
-  {
-    id: 'RULE-2026-018',
-    ruleCode: 'FLT-018',
-    contentPattern: 'Eureka 心跳续约微延迟规则',
-    sourcePattern: 'eureka-server-cluster',
-    severity: '严重',
-    status: '已启用',
-    addTime: '2026/11/05 16:05:00',
-    filterAction: '续约窗口抑制',
-    suppressedCount: 810,
-  },
-  {
-    id: 'RULE-2026-019',
-    ruleCode: 'FLT-019',
-    contentPattern: 'AI 视觉镜头掉帧瞬时恢复规则',
-    sourcePattern: 'ai-vision-camera-*',
-    severity: '消息',
-    status: '已启用',
-    addTime: '2026/11/05 17:30:00',
-    filterAction: '补帧恢复静音',
-    suppressedCount: 3100,
-  },
-  {
-    id: 'RULE-2026-020',
-    ruleCode: 'FLT-020',
-    contentPattern: '防火墙长连接会话超时释放过滤',
-    sourcePattern: 'firewall-paloalto-*',
-    severity: '重大',
-    status: '已启用',
-    addTime: '2026/11/05 19:10:00',
-    filterAction: '超时会话抑制',
-    suppressedCount: 650,
-  },
-];
 
 interface AlarmPolicyViewProps {
   rules?: AlarmRule[];
@@ -290,6 +58,10 @@ export const AlarmPolicyView: React.FC<AlarmPolicyViewProps> = ({
     currentPage * pageSize
   );
 
+  // 顶部 KPI 与级别分布均由规则列表实时计算：新增 / 删除 / 修改启用状态后联动变化
+  const policyKpis = calcPolicyKpis(rulesList);
+  const severityCounts = countRulesBySeverity(rulesList);
+
   const handlePageChange = (newPage: number) => {
     const validPage = Math.max(1, Math.min(newPage, totalPages));
     setCurrentPage(validPage);
@@ -309,10 +81,16 @@ export const AlarmPolicyView: React.FC<AlarmPolicyViewProps> = ({
       return;
     }
 
-    const newId = `RULE-2026-${String(rulesList.length + 1).padStart(3, '0')}`;
+    // 编号按现有最大序号 + 1 生成，删除规则后不再复用已删编号，避免重复
+    const maxRuleNo = rulesList.reduce((max, r) => {
+      const n = parseInt(r.id.split('-').pop() || '0', 10);
+      return Number.isNaN(n) ? max : Math.max(max, n);
+    }, 0);
+    const nextRuleNo = String(maxRuleNo + 1).padStart(3, '0');
+    const newId = `RULE-2026-${nextRuleNo}`;
     const newRule: AlarmFilterRuleItem = {
       id: newId,
-      ruleCode: `FLT-${String(rulesList.length + 1).padStart(3, '0')}`,
+      ruleCode: `FLT-${nextRuleNo}`,
       contentPattern: newRuleContent,
       sourcePattern: newRuleSource,
       severity: newRuleSeverity,
@@ -364,7 +142,7 @@ export const AlarmPolicyView: React.FC<AlarmPolicyViewProps> = ({
           <div>
             <span className="text-slate-400 font-sans text-xs block">今日抑制无效告警</span>
             <div className="text-2xl font-black text-cyan-300 mt-1">
-              40,780 <span className="text-xs font-normal text-slate-400">次</span>
+              {policyKpis.totalSuppressed.toLocaleString('en-US')} <span className="text-xs font-normal text-slate-400">次</span>
             </div>
           </div>
           <div className="w-10 h-10 rounded-xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-400">
@@ -374,9 +152,10 @@ export const AlarmPolicyView: React.FC<AlarmPolicyViewProps> = ({
 
         <div className="p-4 rounded-xl bg-slate-900/80 border border-slate-800 flex items-center justify-between shadow-xs">
           <div>
-            <span className="text-slate-400 font-sans text-xs block">告警风暴降噪率</span>
+            <span className="text-slate-400 font-sans text-xs block">规则启用率</span>
             <div className="text-2xl font-black text-amber-400 mt-1">
-              84.5%
+              {policyKpis.enabledRate.toFixed(1)}%
+              <span className="text-xs font-normal text-slate-400"> 已启用 {policyKpis.enabledRules} / 共 {policyKpis.totalRules} 条</span>
             </div>
           </div>
           <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
@@ -395,6 +174,42 @@ export const AlarmPolicyView: React.FC<AlarmPolicyViewProps> = ({
             <Zap className="w-5 h-5" />
           </div>
         </div>
+      </div>
+
+      {/* 级别分布：由规则列表实时统计，点击某级别联动下方表格的级别筛选 */}
+      <div className="flex flex-wrap items-center gap-2 text-xs font-sans">
+        <span className="text-slate-400">按级别筛选：</span>
+        <button
+          onClick={() => {
+            setSeverityFilter('all');
+            setCurrentPage(1);
+          }}
+          className={`px-3 py-1.5 rounded-lg border font-bold transition-colors ${
+            severityFilter === 'all'
+              ? 'bg-cyan-600 text-white border-cyan-600'
+              : 'bg-slate-900 border-slate-800 text-slate-300 hover:bg-slate-800'
+          }`}
+        >
+          全部 {policyKpis.totalRules} 条
+        </button>
+        {severityCounts.map(({ severity, count, suppressed }) => (
+          <button
+            key={severity}
+            onClick={() => {
+              setSeverityFilter(severityFilter === severity ? 'all' : severity);
+              setCurrentPage(1);
+            }}
+            title={`累计抑制 ${suppressed.toLocaleString('en-US')} 次`}
+            className={`px-3 py-1.5 rounded-lg border font-bold transition-colors ${
+              severityFilter === severity
+                ? 'bg-cyan-600 text-white border-cyan-600'
+                : 'bg-slate-900 border-slate-800 text-slate-300 hover:bg-slate-800'
+            }`}
+          >
+            {severity} {count} 条
+            <span className="font-mono font-normal text-[11px] opacity-70"> · 抑制 {suppressed.toLocaleString('en-US')}</span>
+          </button>
+        ))}
       </div>
 
       {/* Main Section Card: 告警列表 (告警过滤规则) */}
@@ -499,6 +314,8 @@ export const AlarmPolicyView: React.FC<AlarmPolicyViewProps> = ({
                 <th className="py-3 px-4">告警内容</th>
                 <th className="py-3 px-4">告警源</th>
                 <th className="py-3 px-4 text-center">告警级别</th>
+                <th className="py-3 px-4 text-center">状态</th>
+                <th className="py-3 px-4 text-right">累计抑制</th>
                 <th className="py-3 px-4">添加时间</th>
                 <th className="py-3 px-4 text-right">操作</th>
               </tr>
@@ -506,7 +323,7 @@ export const AlarmPolicyView: React.FC<AlarmPolicyViewProps> = ({
             <tbody className="divide-y divide-slate-800/60 font-mono">
               {currentPageItems.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-8 text-center text-slate-500 font-sans">
+                  <td colSpan={7} className="py-8 text-center text-slate-500 font-sans">
                     暂无符合条件的告警过滤规则
                   </td>
                 </tr>
@@ -534,6 +351,22 @@ export const AlarmPolicyView: React.FC<AlarmPolicyViewProps> = ({
                       <span className={`px-2.5 py-0.5 rounded text-[11px] font-sans border font-bold inline-block ${getSeverityBadgeClass(item.severity)}`}>
                         {item.severity}
                       </span>
+                    </td>
+
+                    {/* 状态 */}
+                    <td className="py-3 px-4 text-center">
+                      <span className={`px-2 py-0.5 rounded text-[11px] font-sans border font-bold inline-block ${
+                        item.status === '已启用'
+                          ? 'text-emerald-400 bg-emerald-500/15 border-emerald-500/30'
+                          : 'text-slate-400 bg-slate-500/15 border-slate-500/30'
+                      }`}>
+                        {item.status}
+                      </span>
+                    </td>
+
+                    {/* 累计抑制数 */}
+                    <td className="py-3 px-4 text-right text-cyan-300">
+                      {item.suppressedCount.toLocaleString('en-US')} 次
                     </td>
 
                     {/* 添加时间 (2026) */}

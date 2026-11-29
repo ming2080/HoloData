@@ -401,6 +401,18 @@ export interface AlarmRule {
   dutyPerson: string;
 }
 
+export interface AlarmFilterRuleItem {
+  id: string;
+  ruleCode: string;
+  contentPattern: string;  // 告警内容匹配 (e.g. 服务器内存溢出告警过滤)
+  sourcePattern: string;   // 告警源 (e.g. web-server-*.tj.node)
+  severity: '重大' | '严重' | '一般' | '轻微' | '消息';
+  status: '已启用' | '已停用';
+  addTime: string;         // 添加时间 (2026)
+  filterAction: string;    // 过滤策略 (静音 / 抑制 / 延迟合并)
+  suppressedCount: number; // 累计静音告警数
+}
+
 export type WorkOrderStatus = 'pending' | 'in_progress' | 'review' | 'resolved' | 'closed';
 
 export interface WorkOrder {
