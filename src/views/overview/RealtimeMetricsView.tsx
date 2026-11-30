@@ -1,6 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { Activity, Play, Pause, RefreshCw, Cpu, HardDrive, Network, Zap, CheckCircle2 } from 'lucide-react';
 import { ServerNode } from '../../types';
+import {
+  buildSeedPoints,
+  calcLiveTelemetry,
+  calcPeak,
+  formatGbps,
+  getNodeTelemetry,
+  TELEMETRY_MAX,
+  TELEMETRY_MIN,
+} from '../../data/realtimeMetrics';
 
 interface RealtimeMetricsViewProps {
   servers: ServerNode[];
@@ -13,21 +22,39 @@ export const RealtimeMetricsView: React.FC<RealtimeMetricsViewProps> = ({
 }) => {
   const [isLive, setIsLive] = useState(true);
   const [selectedNode, setSelectedNode] = useState<string>(servers[0]?.id || 'SRV-001');
-  const [metricPoints, setMetricPoints] = useState<number[]>([42, 45, 48, 51, 49, 47, 53, 56, 52, 58, 62, 59, 64, 61, 65, 63, 68, 65, 72, 69, 74, 71, 76, 73]);
+  const [metricPoints, setMetricPoints] = useState<number[]>(() =>
+    buildSeedPoints(servers[0]?.cpuUsage ?? 48)
+  );
+
+  const activeServer = servers.find((s) => s.id === selectedNode) || servers[0];
+
+  // 切换节点时按该节点的 cpuUsage 重新播种波形，波形、峰值与遥测条随节点联动
+  useEffect(() => {
+    const target = servers.find((s) => s.id === selectedNode) || servers[0];
+    if (target) {
+      setMetricPoints(buildSeedPoints(target.cpuUsage));
+    }
+  }, [selectedNode, servers]);
 
   // Live wave simulation
   useEffect(() => {
     if (!isLive) return;
     const interval = setInterval(() => {
       setMetricPoints((prev) => {
-        const nextVal = Math.min(95, Math.max(30, prev[prev.length - 1] + (Math.random() * 8 - 4)));
+        const nextVal = Math.min(TELEMETRY_MAX, Math.max(TELEMETRY_MIN, prev[prev.length - 1] + (Math.random() * 8 - 4)));
         return [...prev.slice(1), Math.round(nextVal)];
       });
     }, 2000);
     return () => clearInterval(interval);
   }, [isLive]);
 
-  const activeServer = servers.find((s) => s.id === selectedNode) || servers[0];
+  const currentCpu = metricPoints[metricPoints.length - 1] ?? 0;
+  const peakCpu = calcPeak(metricPoints);
+  const upNics = (activeServer?.nics ?? []).filter((n) => n.status === 'up');
+  const rxGbps = formatGbps(upNics.reduce((sum, n) => sum + n.rxMbps, 0));
+  const txGbps = formatGbps(upNics.reduce((sum, n) => sum + n.txMbps, 0));
+  const nodeTelemetry = getNodeTelemetry(activeServer?.id ?? '');
+  const liveTelemetry = calcLiveTelemetry(nodeTelemetry, currentCpu, activeServer?.cpuUsage ?? 0);
 
   // SVG wave calculation
   const maxVal = 100;
@@ -100,7 +127,7 @@ export const RealtimeMetricsView: React.FC<RealtimeMetricsViewProps> = ({
                   {activeServer.hostname} 处理器核心负载波形 (vCore Utilization)
                 </h3>
                 <span className="text-xs text-slate-400 font-mono">
-                  当前实时值: <strong className="text-cyan-400">{metricPoints[metricPoints.length - 1]}%</strong> · 峰值: 78.4%
+                  当前实时值: <strong className="text-cyan-400">{currentCpu}%</strong> · 峰值: {peakCpu.toFixed(1)}%
                 </span>
               </div>
             </div>
@@ -153,7 +180,7 @@ export const RealtimeMetricsView: React.FC<RealtimeMetricsViewProps> = ({
                   RoCE 400G 无损 Fabric 实时吞吐震荡
                 </h3>
                 <span className="text-xs text-slate-400 font-mono">
-                  RX: 78.4 Gbps · TX: 84.2 Gbps · 丢包率: 0.0000%
+                  RX: {rxGbps} Gbps · TX: {txGbps} Gbps · 丢包率: 0.0000%
                 </span>
               </div>
             </div>
@@ -186,10 +213,10 @@ export const RealtimeMetricsView: React.FC<RealtimeMetricsViewProps> = ({
             <HardDrive className="w-4 h-4 text-amber-400" />
           </div>
           <div className="text-xl font-bold font-mono text-slate-100">
-            580,240 <span className="text-xs text-slate-400 font-normal">IOPS</span>
+            {liveTelemetry.nvmeIops.toLocaleString()} <span className="text-xs text-slate-400 font-normal">IOPS</span>
           </div>
           <div className="text-[11px] text-slate-400 font-mono">
-            4K 随机读写延迟: 0.18ms / 0.24ms
+            4K 随机读写延迟: {nodeTelemetry.readLatencyMs.toFixed(2)}ms / {nodeTelemetry.writeLatencyMs.toFixed(2)}ms
           </div>
         </div>
 
@@ -199,10 +226,10 @@ export const RealtimeMetricsView: React.FC<RealtimeMetricsViewProps> = ({
             <Zap className="w-4 h-4 text-cyan-400" />
           </div>
           <div className="text-xl font-bold font-mono text-emerald-400">
-            1,280 <span className="text-xs text-slate-400 font-normal">条堆积</span>
+            {liveTelemetry.kafkaLag.toLocaleString()} <span className="text-xs text-slate-400 font-normal">条堆积</span>
           </div>
           <div className="text-[11px] text-slate-400 font-mono">
-            端到端消费时延: &lt; 45ms (安全低位)
+            端到端消费时延: &lt; {nodeTelemetry.consumeLatencyMs}ms (安全低位)
           </div>
         </div>
 
@@ -212,7 +239,7 @@ export const RealtimeMetricsView: React.FC<RealtimeMetricsViewProps> = ({
             <Activity className="w-4 h-4 text-purple-400" />
           </div>
           <div className="text-xl font-bold font-mono text-slate-100">
-            340 <span className="text-xs text-slate-400 font-normal">毫秒</span>
+            {nodeTelemetry.checkpointMs} <span className="text-xs text-slate-400 font-normal">毫秒</span>
           </div>
           <div className="text-[11px] text-slate-400 font-mono">
             RocksDB 增量快照完成率: 100%

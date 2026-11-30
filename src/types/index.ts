@@ -250,6 +250,18 @@ export interface ServerNode {
   }[];
 }
 
+// 实时指标页：单个节点的遥测基线（NVMe IOPS、Kafka 堆积、Flink 检查点等），
+// 视图按选中节点取基线，再按当前负载波动换算，不在视图里写死数值。
+export interface NodeTelemetry {
+  serverId: string;
+  nvmeIops: number;
+  readLatencyMs: number;
+  writeLatencyMs: number;
+  kafkaLag: number;
+  consumeLatencyMs: number;
+  checkpointMs: number;
+}
+
 export interface StorageDevice {
   id: string;
   name: string;
