@@ -1,128 +1,26 @@
 import React, { useState, useMemo } from 'react';
 import { ShieldAlert, Search, Download, FileText, ChevronLeft, ChevronRight, Eye, RefreshCw, FolderOpen, Folder, Calendar } from 'lucide-react';
-
-export interface LogEntryItem {
-  id: string;
-  number: number;
-  moduleName: string;
-  operator: string;
-  timestamp: string;
-  systemCategory: string;
-  actionDetail: string;
-}
-
-const INITIAL_LOG_ITEMS: LogEntryItem[] = [
-  {
-    id: 'LOG-001',
-    number: 1,
-    moduleName: '控制平面组件',
-    operator: '程总工',
-    timestamp: '2026-11-06 14:20:15',
-    systemCategory: '容器集群系统',
-    actionDetail: 'Kubernetes v1.30 控制平面 etcd 数据库全量快照备份',
-  },
-  {
-    id: 'LOG-002',
-    number: 2,
-    moduleName: '算力调度引擎',
-    operator: '李健',
-    timestamp: '2026-11-06 13:10:42',
-    systemCategory: 'AI算力调度系统',
-    actionDetail: 'H800 GPU 智算集群算力配额限额策略调整',
-  },
-  {
-    id: 'LOG-003',
-    number: 3,
-    moduleName: '存储阵列网关',
-    operator: '张伟',
-    timestamp: '2026-11-06 11:05:30',
-    systemCategory: '存储与数据湖系统',
-    actionDetail: 'NVMe-oF 存储卷冷热分层策略与 SMART 状态巡检',
-  },
-  {
-    id: 'LOG-004',
-    number: 4,
-    moduleName: '等保合规审计',
-    operator: '王芳',
-    timestamp: '2026-11-05 16:50:22',
-    systemCategory: '网络与安全防护系统',
-    actionDetail: '防火墙访问控制列表 (ACL) 合规检测与安全扫描',
-  },
-  {
-    id: 'LOG-005',
-    number: 5,
-    moduleName: 'CMDB 配置中心',
-    operator: '陈明',
-    timestamp: '2026-11-05 10:15:00',
-    systemCategory: 'CMDB配置系统',
-    actionDetail: '400G 无损以太网 Spine-Leaf 资产拓扑自动发现',
-  },
-  {
-    id: 'LOG-006',
-    number: 6,
-    moduleName: '控制平面组件',
-    operator: '赵敏',
-    timestamp: '2026-11-04 15:40:11',
-    systemCategory: '容器集群系统',
-    actionDetail: 'Cilium eBPF CNI 网络策略下发与路由表同步',
-  },
-  {
-    id: 'LOG-007',
-    number: 7,
-    moduleName: '算力调度引擎',
-    operator: '孙杰',
-    timestamp: '2026-11-04 09:25:00',
-    systemCategory: 'AI算力调度系统',
-    actionDetail: '工业 RFID 读写器天线驻波比校准指令下发',
-  },
-  {
-    id: 'LOG-008',
-    number: 8,
-    moduleName: '存储阵列网关',
-    operator: '周涛',
-    timestamp: '2026-11-03 17:00:55',
-    systemCategory: '存储与数据湖系统',
-    actionDetail: 'ClickHouse 数据湖集群冷热数据归档任务触发',
-  },
-  {
-    id: 'LOG-009',
-    number: 9,
-    moduleName: '等保合规审计',
-    operator: '吴强',
-    timestamp: '2026-11-03 11:30:20',
-    systemCategory: '网络与安全防护系统',
-    actionDetail: 'MFA 多因子认证策略配置更新与凭据吊销',
-  },
-  {
-    id: 'LOG-010',
-    number: 10,
-    moduleName: 'CMDB 配置中心',
-    operator: '郑秀',
-    timestamp: '2026-11-02 14:10:00',
-    systemCategory: 'CMDB配置系统',
-    actionDetail: 'PostgreSQL 16 主备复制集群故障转移演练',
-  },
-  {
-    id: 'LOG-011',
-    number: 11,
-    moduleName: '控制平面组件',
-    operator: '刘磊',
-    timestamp: '2026-11-01 10:00:00',
-    systemCategory: '容器集群系统',
-    actionDetail: '集群节点证书到期自动轮换与安全校验',
-  },
-];
+import type { LogEntryItem } from '../../types';
+import {
+  INITIAL_LOG_ITEMS,
+  filterLogEntries,
+  computeLogStats,
+  ALL_SYSTEM_CATEGORIES,
+  ALL_OPERATORS,
+} from '../../data/logEntries';
 
 export const LogManagementView: React.FC = () => {
   const [logsList, setLogsList] = useState<LogEntryItem[]>(INITIAL_LOG_ITEMS);
-  const [selectedSystemCategory, setSelectedSystemCategory] = useState<string>('ALL');
+  const [selectedSystemCategory, setSelectedSystemCategory] = useState<string>(ALL_SYSTEM_CATEGORIES);
   const [treeExpanded, setTreeExpanded] = useState(true);
   const [treeSearchTerm, setTreeSearchTerm] = useState('');
 
   // Search & Filters matching screenshot: 模块名称, 操作人员, 时间范围
   const [moduleSearch, setModuleSearch] = useState('');
-  const [operatorFilter, setOperatorFilter] = useState('全部操作人员');
-  const [dateRange, setDateRange] = useState('2026-11-01 至 2026-11-06');
+  const [operatorFilter, setOperatorFilter] = useState(ALL_OPERATORS);
+  // 时间范围筛选：起止日期真正接入过滤（此前是自由文本输入，改了也不过滤）
+  const [startDate, setStartDate] = useState('2026-11-01');
+  const [endDate, setEndDate] = useState('2026-11-06');
 
   const [currentPage, setCurrentPage] = useState(1);
   const [jumpPage, setJumpPage] = useState('');
@@ -141,28 +39,25 @@ export const LogManagementView: React.FC = () => {
 
   // Tree category counts for 100% precision
   const treeCounts = useMemo(() => {
-    const counts: Record<string, number> = { ALL: logsList.length };
+    const counts: Record<string, number> = { [ALL_SYSTEM_CATEGORIES]: logsList.length };
     systemCategories.forEach((cat) => {
       counts[cat] = logsList.filter((l) => l.systemCategory === cat).length;
     });
     return counts;
   }, [logsList, systemCategories]);
 
+  // 筛选与汇总统计全部由数据模块按日志列表实时计算，时间范围筛选真正接入联动
   const filteredLogs = useMemo(() => {
-    return logsList.filter((item) => {
-      const matchTree =
-        selectedSystemCategory === 'ALL' || item.systemCategory === selectedSystemCategory;
-
-      const matchModule =
-        item.moduleName.toLowerCase().includes(moduleSearch.toLowerCase()) ||
-        item.actionDetail.toLowerCase().includes(moduleSearch.toLowerCase());
-
-      const matchOperator =
-        operatorFilter === '全部操作人员' || item.operator === operatorFilter;
-
-      return matchTree && matchModule && matchOperator;
+    return filterLogEntries(logsList, {
+      systemCategory: selectedSystemCategory,
+      moduleSearch,
+      operatorFilter,
+      startDate,
+      endDate,
     });
-  }, [logsList, selectedSystemCategory, moduleSearch, operatorFilter]);
+  }, [logsList, selectedSystemCategory, moduleSearch, operatorFilter, startDate, endDate]);
+
+  const logStats = useMemo(() => computeLogStats(filteredLogs), [filteredLogs]);
 
   const totalPages = Math.ceil(filteredLogs.length / pageSize) || 1;
   const currentData = filteredLogs.slice((currentPage - 1) * pageSize, currentPage * pageSize);
@@ -205,11 +100,11 @@ export const LogManagementView: React.FC = () => {
           <div className="space-y-0.5">
             <button
               onClick={() => {
-                setSelectedSystemCategory('ALL');
+                setSelectedSystemCategory(ALL_SYSTEM_CATEGORIES);
                 setCurrentPage(1);
               }}
               className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer ${
-                selectedSystemCategory === 'ALL'
+                selectedSystemCategory === ALL_SYSTEM_CATEGORIES
                   ? 'bg-cyan-950/80 border border-cyan-700/60 text-cyan-300 font-bold'
                   : 'text-slate-300 hover:bg-slate-800/60 font-medium'
               }`}
@@ -285,20 +180,33 @@ export const LogManagementView: React.FC = () => {
               }}
               className="px-3 py-1.5 bg-slate-950 border border-slate-700 rounded-lg text-slate-200 focus:outline-none focus:border-cyan-500 cursor-pointer"
             >
-              <option value="全部操作人员">全部操作人员</option>
+              <option value={ALL_OPERATORS}>全部操作人员</option>
               {operators.map((op) => (
                 <option key={op} value={op}>{op}</option>
               ))}
             </select>
 
-            {/* Date Range Select / Input */}
+            {/* Date Range: 起止日期真正过滤日志，起止填反时自动交换 */}
             <div className="flex items-center gap-1.5 bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-slate-300">
-              <Calendar className="w-3.5 h-3.5 text-cyan-400" />
+              <Calendar className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
               <input
-                type="text"
-                value={dateRange}
-                onChange={(e) => setDateRange(e.target.value)}
-                className="bg-transparent border-none text-slate-200 focus:outline-none w-44 font-mono text-[11px]"
+                type="date"
+                value={startDate}
+                onChange={(e) => {
+                  setStartDate(e.target.value);
+                  setCurrentPage(1);
+                }}
+                className="bg-transparent border-none text-slate-200 focus:outline-none font-mono text-[11px] [color-scheme:dark]"
+              />
+              <span className="text-slate-500">至</span>
+              <input
+                type="date"
+                value={endDate}
+                onChange={(e) => {
+                  setEndDate(e.target.value);
+                  setCurrentPage(1);
+                }}
+                className="bg-transparent border-none text-slate-200 focus:outline-none font-mono text-[11px] [color-scheme:dark]"
               />
             </div>
 
@@ -310,6 +218,37 @@ export const LogManagementView: React.FC = () => {
               <Search className="w-3.5 h-3.5" />
               搜索
             </button>
+          </div>
+        </div>
+
+        {/* 汇总统计行：全部由筛选后的日志列表实时计算，筛选条件变化时同步联动 */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <div className="p-3 rounded-xl bg-slate-900/90 border border-slate-800 flex items-center justify-between">
+            <div>
+              <span className="text-slate-400 text-[11px] block">筛选后日志条数</span>
+              <span className="text-lg font-bold font-mono text-cyan-300">{logStats.total} <span className="text-[11px] font-normal text-slate-400">条</span></span>
+            </div>
+            <FileText className="w-4 h-4 text-cyan-400" />
+          </div>
+          <div className="p-3 rounded-xl bg-slate-900/90 border border-slate-800 flex items-center justify-between">
+            <div>
+              <span className="text-slate-400 text-[11px] block">涉及模块</span>
+              <span className="text-lg font-bold font-mono text-slate-100">{logStats.moduleCount} <span className="text-[11px] font-normal text-slate-400">个</span></span>
+            </div>
+            <Folder className="w-4 h-4 text-emerald-400" />
+          </div>
+          <div className="p-3 rounded-xl bg-slate-900/90 border border-slate-800 flex items-center justify-between">
+            <div>
+              <span className="text-slate-400 text-[11px] block">涉及操作人员</span>
+              <span className="text-lg font-bold font-mono text-slate-100">{logStats.operatorCount} <span className="text-[11px] font-normal text-slate-400">人</span></span>
+            </div>
+            <ShieldAlert className="w-4 h-4 text-amber-400" />
+          </div>
+          <div className="p-3 rounded-xl bg-slate-900/90 border border-slate-800">
+            <span className="text-slate-400 text-[11px] block">时间跨度</span>
+            <span className="text-[11px] font-mono text-slate-200 block mt-1 leading-relaxed">
+              {logStats.earliest === '--' ? '--' : `${logStats.earliest.slice(0, 10)} 至 ${logStats.latest.slice(0, 10)}`}
+            </span>
           </div>
         </div>
 

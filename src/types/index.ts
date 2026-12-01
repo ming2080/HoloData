@@ -487,6 +487,18 @@ export interface AuditLog {
   diffJson?: string;
 }
 
+// 系统操作日志条目（日志管理页）：时间戳为 'YYYY-MM-DD HH:mm:ss' 字符串，
+// 日期筛选直接按日期部分做字典序比较，与数据模块的 filterLogEntries 共用此口径。
+export interface LogEntryItem {
+  id: string;
+  number: number;
+  moduleName: string;
+  operator: string;
+  timestamp: string;
+  systemCategory: string;
+  actionDetail: string;
+}
+
 export interface ClusterConfigParam {
   id: string;
   component: string;
