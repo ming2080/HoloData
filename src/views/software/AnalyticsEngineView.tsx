@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Database, Search, Activity, AlertTriangle, ShieldAlert, CheckCircle2, XCircle } from 'lucide-react';
 import { AnalyticalQuery } from '../../types';
+import { ENGINE_METRICS, computeQuerySummary, formatDurationMs } from '../../data/analyticsEngine';
 
 interface AnalyticsEngineViewProps {
   queries: AnalyticalQuery[];
@@ -12,10 +13,24 @@ export const AnalyticsEngineView: React.FC<AnalyticsEngineViewProps> = ({
   onKillQuery,
 }) => {
   const [engineFilter, setEngineFilter] = useState<string>('all');
+  const [statusFilter, setStatusFilter] = useState<string>('all');
 
   const filteredQueries = queries.filter(
-    (q) => engineFilter === 'all' || q.engine === engineFilter
+    (q) =>
+      (engineFilter === 'all' || q.engine === engineFilter) &&
+      (statusFilter === 'all' || q.status === statusFilter)
   );
+
+  // 顶部徽标按全部查询计算（引擎整体状态）；页脚汇总按筛选后列表计算。
+  const headerSummary = computeQuerySummary(queries);
+  const filteredSummary = computeQuerySummary(filteredQueries);
+
+  const toneTextClass: Record<string, string> = {
+    default: 'text-slate-100',
+    cyan: 'text-cyan-400',
+    indigo: 'text-indigo-400',
+    emerald: 'text-emerald-400',
+  };
 
   return (
     <div className="space-y-6">
@@ -33,39 +48,42 @@ export const AnalyticsEngineView: React.FC<AnalyticsEngineViewProps> = ({
 
         <div className="flex items-center gap-2 text-xs font-mono">
           <span className="p-2 rounded bg-slate-900 border border-slate-800 text-slate-300">
-            ClickHouse P95 延迟: <strong className="text-emerald-400">18.4 ms</strong>
+            ClickHouse P95 延迟:{' '}
+            <strong className="text-emerald-400">
+              {headerSummary.clickhouseP95Ms === null
+                ? '—'
+                : formatDurationMs(headerSummary.clickhouseP95Ms)}
+            </strong>
           </span>
           <span className="p-2 rounded bg-slate-900 border border-slate-800 text-slate-300">
-            Doris 并发连接: <strong className="text-cyan-400">42 / 100</strong>
+            Doris 执行中查询:{' '}
+            <strong className="text-cyan-400">
+              {headerSummary.dorisExecuting} / {headerSummary.dorisTotal}
+            </strong>
           </span>
         </div>
       </div>
 
       {/* Engine Metrics Strip */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4 text-xs font-mono">
-        <div className="p-4 rounded-xl bg-slate-900/90 border border-slate-800 space-y-2">
-          <span className="text-slate-400 block">ClickHouse 算力节点</span>
-          <div className="text-2xl font-bold text-slate-100 font-mono">16 / 16</div>
-          <span className="text-emerald-400 text-[11px]">分布式表分片均匀度 100%</span>
-        </div>
-
-        <div className="p-4 rounded-xl bg-slate-900/90 border border-slate-800 space-y-2">
-          <span className="text-slate-400 block">Apache Doris FE/BE 存活</span>
-          <div className="text-2xl font-bold text-cyan-400 font-mono">3 FE / 21 BE</div>
-          <span className="text-slate-500 text-[11px]">RoutineLoad 接入时延 &lt; 2.1s</span>
-        </div>
-
-        <div className="p-4 rounded-xl bg-slate-900/90 border border-slate-800 space-y-2">
-          <span className="text-slate-400 block">数据压缩比率 (ZSTD)</span>
-          <div className="text-2xl font-bold text-indigo-400 font-mono">4.8 : 1</div>
-          <span className="text-slate-500 text-[11px]">节约全闪存储空间 78.4%</span>
-        </div>
-
-        <div className="p-4 rounded-xl bg-slate-900/90 border border-slate-800 space-y-2">
-          <span className="text-slate-400 block">缓存命中率 (Cache)</span>
-          <div className="text-2xl font-bold text-emerald-400 font-mono">98.8%</div>
-          <span className="text-slate-500 text-[11px]">PageCache / MarkCache 稳定</span>
-        </div>
+        {ENGINE_METRICS.map((metric) => (
+          <div
+            key={metric.label}
+            className="p-4 rounded-xl bg-slate-900/90 border border-slate-800 space-y-2"
+          >
+            <span className="text-slate-400 block">{metric.label}</span>
+            <div className={`text-2xl font-bold font-mono ${toneTextClass[metric.tone]}`}>
+              {metric.value}
+            </div>
+            <span
+              className={`text-[11px] ${
+                metric.tone === 'default' ? 'text-emerald-400' : 'text-slate-500'
+              }`}
+            >
+              {metric.note}
+            </span>
+          </div>
+        ))}
       </div>
 
       {/* Queries Table */}
@@ -83,6 +101,18 @@ export const AnalyticsEngineView: React.FC<AnalyticsEngineViewProps> = ({
               <option value="ClickHouse">ClickHouse</option>
               <option value="Apache Doris">Apache Doris</option>
               <option value="Hive on Tez">Hive on Tez</option>
+            </select>
+            <span className="text-slate-400">状态筛选:</span>
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1 text-slate-200 focus:outline-none focus:border-cyan-500"
+            >
+              <option value="all">全部状态</option>
+              <option value="EXECUTING">EXECUTING 执行中</option>
+              <option value="SUCCESS">SUCCESS 已完成</option>
+              <option value="SLOW">SLOW 慢查询</option>
+              <option value="KILLED">KILLED 已终止</option>
             </select>
           </div>
         </div>
@@ -126,9 +156,7 @@ export const AnalyticsEngineView: React.FC<AnalyticsEngineViewProps> = ({
                           : 'text-emerald-400 font-bold'
                       }
                     >
-                      {query.durationMs > 1000
-                        ? `${(query.durationMs / 1000).toFixed(1)} 秒`
-                        : `${query.durationMs} ms`}
+                      {formatDurationMs(query.durationMs)}
                     </span>
                   </td>
                   <td className="py-3 px-4 font-mono text-slate-200 tabular-nums">
@@ -169,6 +197,25 @@ export const AnalyticsEngineView: React.FC<AnalyticsEngineViewProps> = ({
               ))}
             </tbody>
           </table>
+        </div>
+
+        {/* Footer Summary: computed from the filtered query list */}
+        <div className="px-4 py-2.5 border-t border-slate-800 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-mono text-slate-400">
+          <span>
+            共 <strong className="text-slate-100">{filteredSummary.total}</strong> 条查询
+          </span>
+          <span>
+            执行中 <strong className="text-cyan-400">{filteredSummary.executing}</strong>
+          </span>
+          <span>
+            慢查询 <strong className="text-rose-400">{filteredSummary.slow}</strong>
+          </span>
+          <span>
+            已完成 <strong className="text-emerald-400">{filteredSummary.success}</strong>
+          </span>
+          <span>
+            已终止 <strong className="text-slate-300">{filteredSummary.killed}</strong>
+          </span>
         </div>
       </div>
     </div>

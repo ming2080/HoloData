@@ -382,6 +382,27 @@ export interface AnalyticalQuery {
   submittedAt: string;
 }
 
+// 分析引擎页指标卡片（引擎指标条带）：数值来自引擎侧采集的静态基线，
+// 集中放在数据模块里，视图只负责渲染，不在 JSX 里写死数字。
+export interface EngineMetric {
+  label: string;
+  value: string;
+  note: string;
+  tone: 'default' | 'cyan' | 'indigo' | 'emerald';
+}
+
+// 分析引擎页查询汇总：全部由查询列表实时计算，引擎 / 状态筛选变化时同步联动。
+export interface QuerySummary {
+  total: number;
+  executing: number;
+  success: number;
+  slow: number;
+  killed: number;
+  clickhouseP95Ms: number | null;
+  dorisExecuting: number;
+  dorisTotal: number;
+}
+
 export type AlarmSeverity = 'critical' | 'major' | 'warning' | 'info';
 
 export interface AlarmItem {
