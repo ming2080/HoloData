@@ -353,7 +353,7 @@ export const EventDoneView: React.FC = () => {
             </span>
           </div>
           <span className="text-xs font-mono text-slate-400">
-            归档完整度: 100% 已验证
+            归档完整度: {doneKpis.archivedRate.toFixed(1)}%（{doneKpis.archivedCount} / {doneKpis.total} 件已归档）
           </span>
         </div>
 

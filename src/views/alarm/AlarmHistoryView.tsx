@@ -17,6 +17,17 @@ export const AlarmHistoryView: React.FC = () => {
     () => rootCauses.reduce((sum, item) => sum + item.count, 0),
     [rootCauses],
   );
+  // 趋势首末值与柱长上限均由月度趋势数据推导，页脚文案不再手写起止数值
+  const trendFirst = ALARM_MONTHLY_TREND[0];
+  const trendLast = ALARM_MONTHLY_TREND[ALARM_MONTHLY_TREND.length - 1];
+  const maxMttr = useMemo(
+    () => Math.max(...ALARM_MONTHLY_TREND.map((t) => t.mttrMinutes)),
+    [],
+  );
+  const maxMtta = useMemo(
+    () => Math.max(...ALARM_MONTHLY_TREND.map((t) => t.mttaMinutes)),
+    [],
+  );
   const rangeLabel = ALARM_HISTORY_RANGES.find((r) => r.value === range)?.label ?? '近 30 天';
 
   const handleExport = () => {
@@ -88,7 +99,7 @@ export const AlarmHistoryView: React.FC = () => {
         <div className="p-4 rounded-xl bg-slate-900/90 border border-slate-800 space-y-2">
           <span className="text-slate-400 block">年度告警闭环率</span>
           <div className="text-2xl font-bold text-emerald-400 font-mono">{sla.closurePct.toFixed(1)}%</div>
-          <span className="text-slate-500 text-[11px]">所有致命事件 100% 沉淀工单</span>
+          <span className="text-slate-500 text-[11px]">所有致命事件 {sla.closurePct.toFixed(1)}% 沉淀工单</span>
         </div>
       </div>
 
@@ -134,8 +145,6 @@ export const AlarmHistoryView: React.FC = () => {
 
         <div className="space-y-3">
           {ALARM_MONTHLY_TREND.map((item) => {
-            const maxMttr = Math.max(...ALARM_MONTHLY_TREND.map((t) => t.mttrMinutes));
-            const maxMtta = Math.max(...ALARM_MONTHLY_TREND.map((t) => t.mttaMinutes));
             return (
               <div key={item.month} className="grid grid-cols-[64px_1fr] sm:grid-cols-[64px_1fr_1fr] items-center gap-3 text-xs">
                 <span className="text-slate-400 font-mono">{item.month}</span>
@@ -167,15 +176,15 @@ export const AlarmHistoryView: React.FC = () => {
         <div className="flex flex-wrap items-center gap-4 pt-1 text-[11px] text-slate-500 font-mono">
           <span className="flex items-center gap-1.5">
             <Activity className="w-3.5 h-3.5 text-cyan-400" />
-            MTTR 由 26.4 分钟收窄至 18.2 分钟
+            MTTR 由 {trendFirst.mttrMinutes.toFixed(1)} 分钟收窄至 {trendLast.mttrMinutes.toFixed(1)} 分钟
           </span>
           <span className="flex items-center gap-1.5">
             <Clock className="w-3.5 h-3.5 text-emerald-400" />
-            MTTA 由 2.3 分钟收窄至 1.4 分钟
+            MTTA 由 {trendFirst.mttaMinutes.toFixed(1)} 分钟收窄至 {trendLast.mttaMinutes.toFixed(1)} 分钟
           </span>
           <span className="flex items-center gap-1.5">
             <ShieldCheck className="w-3.5 h-3.5 text-indigo-400" />
-            致命事件 100% 沉淀工单
+            致命事件 {sla.closurePct.toFixed(1)}% 沉淀工单
           </span>
         </div>
       </div>

@@ -182,7 +182,7 @@ export const ITMonitorStatsView: React.FC<Props> = ({
             <div className="text-2xl font-black font-mono text-cyan-300 mt-1">
               {totalCount} <span className="text-xs font-normal text-slate-400">台</span>
             </div>
-            <span className="text-[11px] text-slate-500 font-mono">交换机48 + 防火墙18 + 服务器86</span>
+            <span className="text-[11px] text-slate-500 font-mono">{scaledDataList.map((d) => `${d.type}${d.count}`).join(' + ')}</span>
           </div>
           <div className="w-10 h-10 rounded-xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-400">
             <Server className="w-5 h-5" />
