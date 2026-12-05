@@ -621,3 +621,26 @@ export interface AlarmMonthlyTrend {
   mttaMinutes: number;
   mttrMinutes: number;
 }
+
+/** 集群驾驶舱：节点矩阵筛选（按服务器角色归类） */
+export type ClusterNodeFilter = 'all' | 'compute' | 'storage' | 'ai';
+
+/** 集群驾驶舱 KPI 汇总：采样均值 × 集群总量推导，全部由服务器与存储列表实时计算 */
+export interface ClusterKpiSummary {
+  totalNodes: number; // 集群物理节点总量
+  onlineNodes: number; // 在线节点 = 总量 - 预警 - 临界
+  warningNodes: number; // 预警节点数（采样列表统计）
+  criticalNodes: number; // 临界节点数（采样列表统计）
+  cpuUsageAvg: number; // 采样节点平均 CPU 使用率（%）
+  totalCores: number; // 集群 CPU 总核数
+  memUsageRatio: number; // 采样节点平均内存占用率（%）
+  memUsedTB: number; // 内存已用量 = 占用率 × 集群内存总量（TB）
+  totalMemoryTB: number; // 集群内存总量（TB）
+  storageUsageRatio: number; // 存储占用率（%）
+  storageUsedPB: number; // 存储已用量 = 占用率 × 集群存储总量（PB）
+  totalStoragePB: number; // 集群存储总量（PB）
+  totalIopsK: number; // 存储 IOPS 合计（K）
+  bestReadLatencyMs: number; // 存储最优读延迟（ms）
+  throughputGBps: number; // 实时数据流吞吐（GB/s，采样值）
+  recordsPerSec: number; // 每秒处理记录数（采样值）
+}

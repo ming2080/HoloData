@@ -15,7 +15,13 @@ import {
   FileSpreadsheet,
   CheckCircle,
 } from 'lucide-react';
-import { ServerNode, StorageDevice, SoftwareComponent, AlarmItem, WorkOrder, MenuKey } from '../../types';
+import { ServerNode, StorageDevice, SoftwareComponent, AlarmItem, WorkOrder, MenuKey, ClusterNodeFilter } from '../../types';
+import {
+  CLUSTER_CAPACITY,
+  CLUSTER_NODE_FILTER_LABELS,
+  computeClusterKpis,
+  filterClusterNodes,
+} from '../../data/clusterCockpit';
 
 interface ClusterCockpitViewProps {
   servers: ServerNode[];
@@ -40,13 +46,23 @@ export const ClusterCockpitView: React.FC<ClusterCockpitViewProps> = ({
   onOpenAlarmAction,
   onCreateWorkOrder,
 }) => {
-  const [selectedClusterFilter, setSelectedClusterFilter] = useState<'all' | 'compute' | 'storage' | 'ai'>('all');
+  const [selectedClusterFilter, setSelectedClusterFilter] = useState<ClusterNodeFilter>('all');
 
   const activeAlarms = alarms.filter((a) => a.status === 'active');
   const criticalAlarms = activeAlarms.filter((a) => a.severity === 'critical');
   const healthyNodes = servers.filter((s) => s.status === 'normal').length;
   const warningNodes = servers.filter((s) => s.status === 'warning').length;
   const criticalNodes = servers.filter((s) => s.status === 'critical').length;
+
+  // KPI 汇总与节点矩阵全部由服务器 / 存储列表实时计算，不再写死数值
+  const kpis = computeClusterKpis(servers, storages);
+  const filteredServers = filterClusterNodes(servers, selectedClusterFilter);
+  const filteredHealthy = filteredServers.filter((s) => s.status === 'normal').length;
+  const filteredWarning = filteredServers.filter((s) => s.status === 'warning').length;
+  const filteredCritical = filteredServers.filter((s) => s.status === 'critical').length;
+  const filteredCpuAvg = filteredServers.length
+    ? Math.round((filteredServers.reduce((sum, s) => sum + s.cpuUsage, 0) / filteredServers.length) * 10) / 10
+    : 0;
 
   return (
     <div className="space-y-6">
@@ -58,7 +74,7 @@ export const ClusterCockpitView: React.FC<ClusterCockpitViewProps> = ({
             <span className="text-xs font-normal text-slate-400">· 2026 企业级高密算力基础设施监控</span>
           </h2>
           <p className="text-xs text-slate-400 mt-0.5">
-            实时汇聚 256 台物理节点、8.4PB 分布式全闪存储、RoCE 400G 无损 Fabric 与全域大数据流转指标
+            实时汇聚 {CLUSTER_CAPACITY.totalNodes} 台物理节点、{CLUSTER_CAPACITY.totalStoragePB}PB 分布式全闪存储、RoCE 400G 无损 Fabric 与全域大数据流转指标
           </p>
         </div>
 
@@ -89,15 +105,15 @@ export const ClusterCockpitView: React.FC<ClusterCockpitViewProps> = ({
             <Server className="w-4 h-4 text-cyan-400" />
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-bold font-mono text-slate-100 tabular-nums">256</span>
+            <span className="text-2xl font-bold font-mono text-slate-100 tabular-nums">{kpis.totalNodes}</span>
             <span className="text-xs text-slate-400">物理机</span>
           </div>
           <div className="flex items-center gap-2 text-[11px] text-slate-400">
-            <span className="text-emerald-400 font-mono font-semibold">254 在线</span>
+            <span className="text-emerald-400 font-mono font-semibold">{kpis.onlineNodes} 在线</span>
             <span>·</span>
-            <span className="text-amber-400 font-mono">1 预警</span>
+            <span className="text-amber-400 font-mono">{kpis.warningNodes} 预警</span>
             <span>·</span>
-            <span className="text-rose-400 font-mono">1 临界</span>
+            <span className="text-rose-400 font-mono">{kpis.criticalNodes} 临界</span>
           </div>
         </div>
 
@@ -108,11 +124,11 @@ export const ClusterCockpitView: React.FC<ClusterCockpitViewProps> = ({
             <Cpu className="w-4 h-4 text-indigo-400" />
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-bold font-mono text-slate-100 tabular-nums">76.1%</span>
-            <span className="text-xs text-slate-400 font-mono">12,480 Cores</span>
+            <span className="text-2xl font-bold font-mono text-slate-100 tabular-nums">{kpis.cpuUsageAvg.toFixed(1)}%</span>
+            <span className="text-xs text-slate-400 font-mono">{kpis.totalCores.toLocaleString()} Cores</span>
           </div>
           <div className="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
-            <div className="bg-gradient-to-r from-indigo-500 to-cyan-400 h-full w-[76.1%]" />
+            <div className="bg-gradient-to-r from-indigo-500 to-cyan-400 h-full" style={{ width: `${kpis.cpuUsageAvg}%` }} />
           </div>
         </div>
 
@@ -123,11 +139,11 @@ export const ClusterCockpitView: React.FC<ClusterCockpitViewProps> = ({
             <Activity className="w-4 h-4 text-emerald-400" />
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-bold font-mono text-slate-100 tabular-nums">71.2%</span>
-            <span className="text-xs text-slate-400 font-mono">91.2 TB / 128T</span>
+            <span className="text-2xl font-bold font-mono text-slate-100 tabular-nums">{kpis.memUsageRatio.toFixed(1)}%</span>
+            <span className="text-xs text-slate-400 font-mono">{kpis.memUsedTB.toFixed(1)} TB / {kpis.totalMemoryTB}T</span>
           </div>
           <div className="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
-            <div className="bg-gradient-to-r from-emerald-500 to-teal-400 h-full w-[71.2%]" />
+            <div className="bg-gradient-to-r from-emerald-500 to-teal-400 h-full" style={{ width: `${kpis.memUsageRatio}%` }} />
           </div>
         </div>
 
@@ -138,12 +154,12 @@ export const ClusterCockpitView: React.FC<ClusterCockpitViewProps> = ({
             <HardDrive className="w-4 h-4 text-amber-400" />
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-bold font-mono text-slate-100 tabular-nums">6.1 PB</span>
-            <span className="text-xs text-slate-400 font-mono">/ 8.4 PB</span>
+            <span className="text-2xl font-bold font-mono text-slate-100 tabular-nums">{kpis.storageUsedPB.toFixed(1)} PB</span>
+            <span className="text-xs text-slate-400 font-mono">/ {kpis.totalStoragePB} PB</span>
           </div>
           <div className="flex items-center justify-between text-[11px] text-slate-400 font-mono">
-            <span>IOPS: 580K</span>
-            <span>延迟: 0.21ms</span>
+            <span>IOPS: {kpis.totalIopsK}K</span>
+            <span>延迟: {kpis.bestReadLatencyMs}ms</span>
           </div>
         </div>
 
@@ -154,10 +170,10 @@ export const ClusterCockpitView: React.FC<ClusterCockpitViewProps> = ({
             <Zap className="w-4 h-4 text-cyan-400" />
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-bold font-mono text-cyan-400 tabular-nums">2.84 GB/s</span>
+            <span className="text-2xl font-bold font-mono text-cyan-400 tabular-nums">{kpis.throughputGBps} GB/s</span>
           </div>
           <div className="text-[11px] text-slate-400 font-mono">
-            1,420,000 记录/秒 · 0 丢失
+            {kpis.recordsPerSec.toLocaleString()} 记录/秒 · 0 丢失
           </div>
         </div>
       </div>
@@ -206,7 +222,7 @@ export const ClusterCockpitView: React.FC<ClusterCockpitViewProps> = ({
                   <span className="text-slate-400 font-medium">02. 物理算力层</span>
                   <ArrowUpRight className="w-3.5 h-3.5 text-slate-500 group-hover:text-cyan-400" />
                 </div>
-                <div className="font-bold text-sm text-slate-200">256台高密刀片</div>
+                <div className="font-bold text-sm text-slate-200">{CLUSTER_CAPACITY.totalNodes}台高密刀片</div>
                 <div className="text-[11px] text-slate-400 font-mono">
                   EPYC 9654 / H100 智算
                 </div>
@@ -258,13 +274,13 @@ export const ClusterCockpitView: React.FC<ClusterCockpitViewProps> = ({
           <div className="p-5 rounded-xl bg-slate-900/90 border border-slate-800 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h3 className="text-sm font-bold text-slate-100">集群节点全息微观矩阵 (64 代表性节点采样)</h3>
+                <h3 className="text-sm font-bold text-slate-100">集群节点全息微观矩阵（64 格采样 · 当前筛选 {filteredServers.length} 台）</h3>
                 <p className="text-xs text-slate-400">点击任意节点即可展开物理硬件、双路 CPU 传感器与 IPMI 控制抽屉</p>
               </div>
 
               {/* Filter Tabs */}
               <div className="flex items-center gap-1 p-1 bg-slate-950 rounded-lg text-xs">
-                {(['all', 'compute', 'storage', 'ai'] as const).map((filter) => (
+                {(['all', 'compute', 'storage', 'ai'] as ClusterNodeFilter[]).map((filter) => (
                   <button
                     key={filter}
                     onClick={() => setSelectedClusterFilter(filter)}
@@ -274,41 +290,44 @@ export const ClusterCockpitView: React.FC<ClusterCockpitViewProps> = ({
                         : 'text-slate-400 hover:text-slate-200'
                     }`}
                   >
-                    {filter === 'all' && '全部'}
-                    {filter === 'compute' && '计算节点'}
-                    {filter === 'storage' && '存储节点'}
-                    {filter === 'ai' && 'AI 智算'}
+                    {CLUSTER_NODE_FILTER_LABELS[filter]}
                   </button>
                 ))}
               </div>
             </div>
 
             {/* 64 Micro Node Blocks */}
-            <div className="grid grid-cols-8 sm:grid-cols-16 gap-1.5 p-3 rounded-lg bg-slate-950 border border-slate-800/80">
-              {Array.from({ length: 64 }).map((_, idx) => {
-                const srv = servers[idx % servers.length];
-                const isCritical = idx === 5; // hologram-compute-02
-                const isWarning = idx === 2; // hologram-ai-gpu-01
-                const statusColor = isCritical
-                  ? 'bg-rose-500 hover:bg-rose-400 ring-2 ring-rose-500/50 animate-pulse'
-                  : isWarning
-                  ? 'bg-amber-500 hover:bg-amber-400'
-                  : 'bg-emerald-500/80 hover:bg-emerald-400';
+            {filteredServers.length === 0 ? (
+              <div className="p-6 rounded-lg bg-slate-950 border border-slate-800/80 text-center text-xs text-slate-500">
+                当前筛选下暂无采样节点
+              </div>
+            ) : (
+              <div className="grid grid-cols-8 sm:grid-cols-16 gap-1.5 p-3 rounded-lg bg-slate-950 border border-slate-800/80">
+                {Array.from({ length: 64 }).map((_, idx) => {
+                  const srv = filteredServers[idx % filteredServers.length];
+                  const isCritical = srv.status === 'critical';
+                  const isWarning = srv.status === 'warning';
+                  const statusColor = isCritical
+                    ? 'bg-rose-500 hover:bg-rose-400 ring-2 ring-rose-500/50 animate-pulse'
+                    : isWarning
+                    ? 'bg-amber-500 hover:bg-amber-400'
+                    : 'bg-emerald-500/80 hover:bg-emerald-400';
 
-                return (
-                  <button
-                    key={idx}
-                    onClick={() => onSelectServer(srv)}
-                    className={`h-7 rounded flex items-center justify-center text-[10px] font-mono font-bold text-slate-950 transition-all transform hover:scale-110 cursor-pointer ${statusColor}`}
-                    title={`节点 #${idx + 1}: ${srv.hostname} (${srv.ip})\n状态: ${
-                      isCritical ? '临界高温' : isWarning ? '高负载' : '健康正常'
-                    }\nCPU使用率: ${srv.cpuUsage}%\n温度: ${srv.cpuTemp}°C`}
-                  >
-                    {idx + 1}
-                  </button>
-                );
-              })}
-            </div>
+                  return (
+                    <button
+                      key={idx}
+                      onClick={() => onSelectServer(srv)}
+                      className={`h-7 rounded flex items-center justify-center text-[10px] font-mono font-bold text-slate-950 transition-all transform hover:scale-110 cursor-pointer ${statusColor}`}
+                      title={`节点 #${idx + 1}: ${srv.hostname} (${srv.ip})\n状态: ${
+                        isCritical ? '临界高温' : isWarning ? '高负载' : '健康正常'
+                      }\nCPU使用率: ${srv.cpuUsage}%\n温度: ${srv.cpuTemp}°C`}
+                    >
+                      {idx + 1}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
             {/* Legend */}
             <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1">
@@ -330,8 +349,19 @@ export const ClusterCockpitView: React.FC<ClusterCockpitViewProps> = ({
                 onClick={() => onNavigate('hw_servers')}
                 className="text-cyan-400 hover:underline flex items-center gap-1"
               >
-                查看全部 256 物理节点列表 &gt;
+                查看全部 {kpis.totalNodes} 物理节点列表 &gt;
               </button>
+            </div>
+
+            {/* Footer Summary: filtered sampling stats derived from the filtered list */}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-400 font-mono pt-2 border-t border-slate-800/80">
+              <span>
+                当前筛选：{CLUSTER_NODE_FILTER_LABELS[selectedClusterFilter]} · {filteredServers.length} 台采样
+              </span>
+              <span>平均 CPU {filteredCpuAvg.toFixed(1)}%</span>
+              <span className="text-emerald-400">正常 {filteredHealthy} 台</span>
+              <span className="text-amber-400">预警 {filteredWarning} 台</span>
+              <span className="text-rose-400">临界 {filteredCritical} 台</span>
             </div>
           </div>
         </div>
