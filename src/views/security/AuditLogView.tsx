@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { Activity, ShieldAlert, Search, Filter, Terminal, CheckCircle2, XCircle } from 'lucide-react';
 import { AuditLog } from '../../types';
+import { AUDIT_ACTION_TYPES, calcAuditSummary } from '../../data/auditLogs';
+import { AuditSummaryStrip } from '../../components/security/AuditSummaryStrip';
 
 interface AuditLogViewProps {
   logs: AuditLog[];
@@ -9,17 +11,23 @@ interface AuditLogViewProps {
 export const AuditLogView: React.FC<AuditLogViewProps> = ({ logs }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [typeFilter, setTypeFilter] = useState<string>('all');
+  const [statusFilter, setStatusFilter] = useState<string>('all');
   const [selectedLog, setSelectedLog] = useState<AuditLog | null>(null);
 
   const filteredLogs = logs.filter((log) => {
     const matchesType = typeFilter === 'all' || log.actionType === typeFilter;
+    const matchesStatus = statusFilter === 'all' || log.status === statusFilter;
+    const keyword = searchTerm.toLowerCase();
     const matchesSearch =
-      log.operator.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      log.targetResource.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      log.detail.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      log.id.toLowerCase().includes(keyword) ||
+      log.operator.toLowerCase().includes(keyword) ||
+      log.targetResource.toLowerCase().includes(keyword) ||
+      log.detail.toLowerCase().includes(keyword) ||
       log.operatorIp.includes(searchTerm);
-    return matchesType && matchesSearch;
+    return matchesType && matchesStatus && matchesSearch;
   });
+
+  const summary = calcAuditSummary(filteredLogs);
 
   return (
     <div className="space-y-6">
@@ -61,14 +69,31 @@ export const AuditLogView: React.FC<AuditLogViewProps> = ({ logs }) => {
             className="bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-slate-200 focus:outline-none focus:border-cyan-500"
           >
             <option value="all">全部类型</option>
-            <option value="LOGIN">LOGIN 登录接入</option>
-            <option value="CONFIG_CHANGE">CONFIG_CHANGE 配置热更新</option>
-            <option value="PERM_GRANT">PERM_GRANT 授权审批</option>
-            <option value="WORK_ORDER">WORK_ORDER 工单处置</option>
-            <option value="RESTART">RESTART 滚动重启</option>
+            {AUDIT_ACTION_TYPES.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <span className="text-slate-400">操作结果:</span>
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-slate-200 focus:outline-none focus:border-cyan-500"
+          >
+            <option value="all">全部结果</option>
+            <option value="SUCCESS">SUCCESS 成功</option>
+            <option value="FAILED">FAILED 失败</option>
+            <option value="DENIED">DENIED 拒绝</option>
           </select>
         </div>
       </div>
+
+      {/* Summary Strip (computed from filtered logs) */}
+      <AuditSummaryStrip summary={summary} />
 
       {/* Logs Table */}
       <div className="rounded-xl border border-slate-800 bg-slate-900/90 overflow-hidden shadow-sm">
@@ -87,6 +112,16 @@ export const AuditLogView: React.FC<AuditLogViewProps> = ({ logs }) => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/80">
+              {filteredLogs.length === 0 && (
+                <tr>
+                  <td
+                    colSpan={8}
+                    className="py-8 px-4 text-center text-slate-500"
+                  >
+                    当前筛选条件下无审计流水，请调整搜索或筛选条件
+                  </td>
+                </tr>
+              )}
               {filteredLogs.map((log) => (
                 <tr
                   key={log.id}
@@ -129,6 +164,16 @@ export const AuditLogView: React.FC<AuditLogViewProps> = ({ logs }) => {
               ))}
             </tbody>
           </table>
+        </div>
+        <div className="px-4 py-2.5 border-t border-slate-800 bg-slate-950/60 text-[11px] font-mono text-slate-400 flex flex-wrap gap-x-4 gap-y-1">
+          <span>
+            共 {logs.length} 条流水，当前显示 {filteredLogs.length} 条
+          </span>
+          <span>
+            成功 {summary.success} · 失败 {summary.failed} · 拒绝{' '}
+            {summary.denied}
+          </span>
+          <span>成功率 {summary.successRate}%</span>
         </div>
       </div>
 
