@@ -644,3 +644,21 @@ export interface ClusterKpiSummary {
   throughputGBps: number; // 实时数据流吞吐（GB/s，采样值）
   recordsPerSec: number; // 每秒处理记录数（采样值）
 }
+
+/** 数据字典与备份容灾：自动化备份策略（卡片展示口径） */
+export interface BackupSchedule {
+  id: string;
+  title: string;
+  cadence: string; // 执行周期说明
+  detail: string; // 留存 / RPO / RTO 等补充说明
+  accent: 'cyan' | 'emerald' | 'indigo';
+}
+
+/** 数据字典与备份容灾：核心编目资产（行数为数值，展示时格式化） */
+export interface CatalogAsset {
+  name: string;
+  desc: string;
+  engine: string;
+  fields: number;
+  rows: number;
+}
