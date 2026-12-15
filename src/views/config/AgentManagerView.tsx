@@ -1,12 +1,31 @@
-import React from 'react';
-import { Activity, RefreshCw, Server, CheckCircle2, AlertTriangle, ShieldCheck } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { RefreshCw, Search } from 'lucide-react';
 import { TelemetryAgent } from '../../types';
+import {
+  AGENT_STATUS_LABELS,
+  AGENT_STATUS_OPTIONS,
+  calcAgentSummary,
+  deriveAgentTypes,
+  filterAgents,
+  type AgentStatusFilter,
+} from '../../data/agentManager';
+import { AgentSummaryStrip } from '../../components/config/AgentSummaryStrip';
 
 interface AgentManagerViewProps {
   agents: TelemetryAgent[];
 }
 
 export const AgentManagerView: React.FC<AgentManagerViewProps> = ({ agents }) => {
+  const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState<AgentStatusFilter>('all');
+  const [typeFilter, setTypeFilter] = useState('all');
+
+  const agentTypes = useMemo(() => deriveAgentTypes(agents), [agents]);
+  const filteredAgents = useMemo(
+    () => filterAgents(agents, searchTerm, statusFilter, typeFilter),
+    [agents, searchTerm, statusFilter, typeFilter],
+  );
+  const summary = useMemo(() => calcAgentSummary(filteredAgents), [filteredAgents]);
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -30,6 +49,46 @@ export const AgentManagerView: React.FC<AgentManagerViewProps> = ({ agents }) =>
         </button>
       </div>
 
+      {/* Filters: 搜索与状态、采集器类型筛选组合生效 */}
+      <div className="flex flex-col sm:flex-row sm:items-center gap-2 text-xs">
+        <div className="relative w-full sm:w-64">
+          <Search className="w-4 h-4 absolute left-3 top-2 text-slate-500" />
+          <input
+            type="text"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder="搜索探针编号、主机名、IP 或版本..."
+            className="w-full pl-9 pr-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-cyan-500"
+          />
+        </div>
+        <select
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value as AgentStatusFilter)}
+          className="px-2 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-slate-200 focus:outline-none focus:border-cyan-500"
+        >
+          {AGENT_STATUS_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+        <select
+          value={typeFilter}
+          onChange={(e) => setTypeFilter(e.target.value)}
+          className="px-2 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-slate-200 focus:outline-none focus:border-cyan-500"
+        >
+          <option value="all">全部采集器类型</option>
+          {agentTypes.map((type) => (
+            <option key={type} value={type}>
+              {type}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {/* Summary strip: 由筛选后探针列表实时计算 */}
+      <AgentSummaryStrip summary={summary} />
+
       {/* Agents Table */}
       <div className="rounded-xl border border-slate-800 bg-slate-900/90 overflow-hidden shadow-sm">
         <div className="overflow-x-auto">
@@ -48,7 +107,7 @@ export const AgentManagerView: React.FC<AgentManagerViewProps> = ({ agents }) =>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/80">
-              {agents.map((agent) => (
+              {filteredAgents.map((agent) => (
                 <tr key={agent.id} className="hover:bg-slate-800/40 transition-colors">
                   <td className="py-3 px-4 font-mono font-semibold text-cyan-400">
                     {agent.id}
@@ -80,16 +139,29 @@ export const AgentManagerView: React.FC<AgentManagerViewProps> = ({ agents }) =>
                       className={`text-[11px] px-2 py-0.5 rounded border font-mono font-medium ${
                         agent.status === 'online'
                           ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20'
-                          : 'text-amber-400 bg-amber-500/10 border-amber-500/20'
+                          : agent.status === 'degraded'
+                            ? 'text-amber-400 bg-amber-500/10 border-amber-500/20'
+                            : 'text-rose-400 bg-rose-500/10 border-rose-500/20'
                       }`}
                     >
-                      {agent.status === 'online' ? '在线' : '响应稍缓'}
+                      {AGENT_STATUS_LABELS[agent.status]}
                     </span>
                   </td>
                 </tr>
               ))}
+              {filteredAgents.length === 0 && (
+                <tr>
+                  <td colSpan={9} className="py-8 px-4 text-center text-slate-400">
+                    未找到符合当前搜索与筛选条件的探针
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
+        </div>
+        <div className="px-4 py-2.5 border-t border-slate-800 text-[11px] text-slate-500 font-mono">
+          共 {summary.total} 个探针 · 在线 {summary.online} 个 · 在线率 {summary.onlineRate}% ·
+          覆盖 {summary.typeCount} 类采集器
         </div>
       </div>
     </div>
