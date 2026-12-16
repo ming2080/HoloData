@@ -662,3 +662,19 @@ export interface CatalogAsset {
   fields: number;
   rows: number;
 }
+
+/** 登录页配置：品牌文案、预填账号与校验口径统一抽到数据模块 */
+export interface LoginConfig {
+  platformName: string;
+  platformSubtitle: string;
+  loginTitle: string;
+  loginHint: string;
+  footerNote: string;
+  captionTitle: string;
+  captionStatus: string;
+  captionDesc: string;
+  defaultUsername: string;
+  defaultPassword: string;
+  allowedUsernames: string[]; // 允许登录的运维账号清单
+  authDelayMs: number; // 模拟验证耗时（ms）
+}

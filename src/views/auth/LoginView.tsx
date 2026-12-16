@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
 import { User, Lock, ArrowRight, ShieldCheck } from 'lucide-react';
+import { LOGIN_CONFIG, validateLogin } from '../../data/loginConfig';
 
 interface LoginViewProps {
   onLogin: (username: string) => void;
 }
 
 export const LoginView: React.FC<LoginViewProps> = ({ onLogin }) => {
-  const [username, setUsername] = useState('adimin');
-  const [password, setPassword] = useState('admin123');
+  const [username, setUsername] = useState(LOGIN_CONFIG.defaultUsername);
+  const [password, setPassword] = useState(LOGIN_CONFIG.defaultPassword);
   const [errorMsg, setErrorMsg] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
@@ -15,25 +16,9 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLogin }) => {
     e.preventDefault();
     setErrorMsg('');
 
-    const trimmedUser = username.trim();
-
-    if (!trimmedUser) {
-      setErrorMsg('请输入账号');
-      return;
-    }
-    if (!password) {
-      setErrorMsg('请输入密码');
-      return;
-    }
-
-    // Strictly enforce password and account
-    if (password !== 'admin123') {
-      setErrorMsg('密码错误，仅支持指定密码登录');
-      return;
-    }
-
-    if (trimmedUser !== 'adimin' && trimmedUser !== 'admin') {
-      setErrorMsg('账号错误，请输入指定的运维账号 (adimin)');
+    const error = validateLogin(username, password);
+    if (error) {
+      setErrorMsg(error);
       return;
     }
 
@@ -41,8 +26,8 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLogin }) => {
     // Simulate instantaneous verification
     setTimeout(() => {
       setIsLoading(false);
-      onLogin(trimmedUser);
-    }, 250);
+      onLogin(username.trim());
+    }, LOGIN_CONFIG.authDelayMs);
   };
 
   return (
@@ -60,18 +45,18 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLogin }) => {
               </div>
               <div>
                 <h1 className="text-base font-bold text-slate-100 tracking-tight leading-none">
-                  全息数据基础设施管理平台
+                  {LOGIN_CONFIG.platformName}
                 </h1>
                 <p className="text-[11px] text-slate-400 mt-1 font-mono">
-                  DataOps Holographic Infrastructure Console
+                  {LOGIN_CONFIG.platformSubtitle}
                 </p>
               </div>
             </div>
 
             {/* Login Title */}
             <div className="mb-6">
-              <h2 className="text-xl font-bold text-slate-100">系统登录</h2>
-              <p className="text-xs text-slate-400 mt-1">请输入运维账号与登录密码进入系统</p>
+              <h2 className="text-xl font-bold text-slate-100">{LOGIN_CONFIG.loginTitle}</h2>
+              <p className="text-xs text-slate-400 mt-1">{LOGIN_CONFIG.loginHint}</p>
             </div>
 
             {/* Error Message if any */}
@@ -141,7 +126,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLogin }) => {
 
           {/* Footer note */}
           <div className="pt-6 border-t border-slate-800/80 text-[11px] text-slate-500 text-center">
-            全息数据系统运维专网 · 安全访问控制
+            {LOGIN_CONFIG.footerNote}
           </div>
         </div>
 
@@ -164,11 +149,11 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLogin }) => {
           {/* Right Bottom Caption */}
           <div className="absolute bottom-6 left-6 right-6 p-4 rounded-xl bg-slate-900/80 border border-slate-800/70 backdrop-blur-md text-xs">
             <div className="flex items-center justify-between text-slate-200 font-semibold mb-1">
-              <span>全息智算与高密数据中心集群</span>
-              <span className="font-mono text-[11px] text-cyan-400">STATUS: ACTIVE</span>
+              <span>{LOGIN_CONFIG.captionTitle}</span>
+              <span className="font-mono text-[11px] text-cyan-400">{LOGIN_CONFIG.captionStatus}</span>
             </div>
             <p className="text-[11px] text-slate-400 leading-relaxed">
-              实时承载高带宽 RoCEv2 网络 Fabric、PB级湖仓存储阵列与大规模分布式容器编排系统。
+              {LOGIN_CONFIG.captionDesc}
             </p>
           </div>
         </div>
