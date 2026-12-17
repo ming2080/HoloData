@@ -678,3 +678,17 @@ export interface LoginConfig {
   allowedUsernames: string[]; // 允许登录的运维账号清单
   authDelayMs: number; // 模拟验证耗时（ms）
 }
+
+/** 大数据基础组件汇总：由筛选后组件列表实时计算 */
+export interface BigDataCoreSummary {
+  total: number; // 筛选后组件数
+  healthy: number; // 健康运行中组件数
+  degraded: number; // 性能降级组件数
+  critical: number; // 严重告警组件数
+  stopped: number; // 已停止组件数
+  activeNodes: number; // 存活节点合计
+  totalNodes: number; // 节点总数合计
+  haRate: number; // 高可用率 = 存活节点 / 节点总数（%，保留一位小数）
+  totalQps: number; // QPS 合计（次/秒）
+  avgGcPauseMs: number; // GC 平均停顿（ms，保留一位小数）
+}
