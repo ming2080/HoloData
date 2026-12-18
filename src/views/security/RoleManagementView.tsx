@@ -1,129 +1,16 @@
 import React, { useState, useMemo } from 'react';
-import { ShieldCheck, Plus, Search, Users, Key, ChevronLeft, ChevronRight, Lock, CheckCircle2, AlertTriangle, FolderOpen, Folder } from 'lucide-react';
-
-export interface RoleItem {
-  id: string;
-  number: number;
-  roleCode: string;
-  roleName: string;
-  permissionCount: number;
-  userCount: number;
-  dataScope: '全局算力集群' | '本处室及下属科室' | '已授权设备组' | '仅限本人经办';
-  status: '已启用' | '已停用';
-  updatedAt: string;
-  description: string;
-}
-
-const INITIAL_ROLES: RoleItem[] = [
-  {
-    id: 'ROLE-001',
-    number: 1,
-    roleCode: 'ROLE_SUPER_ADMIN',
-    roleName: '超级管理员',
-    permissionCount: 128,
-    userCount: 2,
-    dataScope: '全局算力集群',
-    status: '已启用',
-    updatedAt: '2026-11-06 14:20:00',
-    description: '全域系统最高执行权限，包含基础设施配置、安全审计与敏感数据导出',
-  },
-  {
-    id: 'ROLE-002',
-    number: 2,
-    roleCode: 'ROLE_SYS_ADMIN',
-    roleName: '系统管理员',
-    permissionCount: 96,
-    userCount: 5,
-    dataScope: '全局算力集群',
-    status: '已启用',
-    updatedAt: '2026-11-06 10:15:30',
-    description: '负责服务器、网络、中间件与数据库系统运维与工单审批',
-  },
-  {
-    id: 'ROLE-003',
-    number: 3,
-    roleCode: 'ROLE_SEC_AUDITOR',
-    roleName: '安全审计员',
-    permissionCount: 42,
-    userCount: 3,
-    dataScope: '全局算力集群',
-    status: '已启用',
-    updatedAt: '2026-11-05 16:45:12',
-    description: '查阅全链路操作审计日志、配置 Diff、安全事件复盘与合规存证',
-  },
-  {
-    id: 'ROLE-004',
-    number: 4,
-    roleCode: 'ROLE_SENIOR_OPS',
-    roleName: '高级运维工程师',
-    permissionCount: 75,
-    userCount: 12,
-    dataScope: '本处室及下属科室',
-    status: '已启用',
-    updatedAt: '2026-11-05 09:30:00',
-    description: '执行设备巡检、容器调优、告警处置与变更工单提交',
-  },
-  {
-    id: 'ROLE-005',
-    number: 5,
-    roleCode: 'ROLE_DBA_ADMIN',
-    roleName: '数据库管理员 (DBA)',
-    permissionCount: 68,
-    userCount: 4,
-    dataScope: '已授权设备组',
-    status: '已启用',
-    updatedAt: '2026-11-04 11:20:45',
-    description: '负责 ClickHouse、Doris 与 PostgreSQL 实例运维、SQL 优化与慢日志分析',
-  },
-  {
-    id: 'ROLE-006',
-    number: 6,
-    roleCode: 'ROLE_NET_ENGINEER',
-    roleName: '网络运维工程师',
-    permissionCount: 55,
-    userCount: 6,
-    dataScope: '已授权设备组',
-    status: '已启用',
-    updatedAt: '2026-11-04 15:10:00',
-    description: '管控 Spine/Leaf 核心交换机、端口遥测与 400G 无损以太网 Fabric',
-  },
-  {
-    id: 'ROLE-007',
-    number: 7,
-    roleCode: 'ROLE_JUNIOR_OPS',
-    roleName: '普通运维员',
-    permissionCount: 32,
-    userCount: 18,
-    dataScope: '仅限本人经办',
-    status: '已启用',
-    updatedAt: '2026-11-03 17:00:00',
-    description: '日常设备状态巡视、基础告警响应与简单工单回复',
-  },
-  {
-    id: 'ROLE-008',
-    number: 8,
-    roleCode: 'ROLE_GUEST_OBSERVER',
-    roleName: '只读观察员',
-    permissionCount: 15,
-    userCount: 8,
-    dataScope: '全局算力集群',
-    status: '已启用',
-    updatedAt: '2026-11-02 08:30:00',
-    description: '看板全景可视化呈现，禁止任何写操作与配置修改',
-  },
-  {
-    id: 'ROLE-009',
-    number: 9,
-    roleCode: 'ROLE_TEST_SANDBOX',
-    roleName: '测试沙盒演练角色',
-    permissionCount: 20,
-    userCount: 0,
-    dataScope: '仅限本人经办',
-    status: '已停用',
-    updatedAt: '2026-11-01 12:00:00',
-    description: '演练环境临时角色，包含基础隔离算力单元调配权限',
-  },
-];
+import { ShieldCheck, Plus, Search, ChevronLeft, ChevronRight, AlertTriangle, FolderOpen } from 'lucide-react';
+import type { RoleDataScope, RoleItem, RoleStatus } from '../../types';
+import {
+  INITIAL_ROLES,
+  ROLE_DATA_SCOPE_OPTIONS,
+  ROLE_STATUS_OPTIONS,
+  summarizeRoles,
+  type RoleScopeFilter,
+  type RoleStatusFilter,
+} from '../../data/roleManagement';
+import { RoleSummaryStrip } from '../../components/security/RoleSummaryStrip';
+import { RoleFilterToolbar } from '../../components/security/RoleFilterToolbar';
 
 export const RoleManagementView: React.FC = () => {
   const [rolesList, setRolesList] = useState<RoleItem[]>(INITIAL_ROLES);
@@ -133,6 +20,8 @@ export const RoleManagementView: React.FC = () => {
 
   // Search & Filters
   const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState<RoleStatusFilter>('ALL');
+  const [scopeFilter, setScopeFilter] = useState<RoleScopeFilter>('ALL');
   const [currentPage, setCurrentPage] = useState(1);
   const [jumpPage, setJumpPage] = useState('');
   const pageSize = 10;
@@ -147,14 +36,14 @@ export const RoleManagementView: React.FC = () => {
   const [newRoleName, setNewRoleName] = useState('');
   const [newRoleCode, setNewRoleCode] = useState('');
   const [newPermissionCount, setNewPermissionCount] = useState('50');
-  const [newDataScope, setNewDataScope] = useState<'全局算力集群' | '本处室及下属科室' | '已授权设备组' | '仅限本人经办'>('本处室及下属科室');
+  const [newDataScope, setNewDataScope] = useState<RoleDataScope>('本处室及下属科室');
   const [newDescription, setNewDescription] = useState('');
 
   // Edit role form state
   const [editRoleName, setEditRoleName] = useState('');
   const [editRoleCode, setEditRoleCode] = useState('');
-  const [editDataScope, setEditDataScope] = useState<'全局算力集群' | '本处室及下属科室' | '已授权设备组' | '仅限本人经办'>('本处室及下属科室');
-  const [editStatus, setEditStatus] = useState<'已启用' | '已停用'>('已启用');
+  const [editDataScope, setEditDataScope] = useState<RoleDataScope>('本处室及下属科室');
+  const [editStatus, setEditStatus] = useState<RoleStatus>('已启用');
   const [editDescription, setEditDescription] = useState('');
 
   // Tree node list for left sidebar
@@ -181,9 +70,33 @@ export const RoleManagementView: React.FC = () => {
         item.roleCode.toLowerCase().includes(searchTerm.toLowerCase()) ||
         item.description.toLowerCase().includes(searchTerm.toLowerCase());
 
-      return matchTree && matchSearch;
+      const matchStatus = statusFilter === 'ALL' || item.status === statusFilter;
+      const matchScope = scopeFilter === 'ALL' || item.dataScope === scopeFilter;
+
+      return matchTree && matchSearch && matchStatus && matchScope;
     });
-  }, [rolesList, selectedRoleCategory, searchTerm]);
+  }, [rolesList, selectedRoleCategory, searchTerm, statusFilter, scopeFilter]);
+
+  // 汇总条与筛选下拉条数均由角色清单实时推导，增删改后随之更新
+  const summary = useMemo(() => summarizeRoles(filteredRoles), [filteredRoles]);
+
+  const statusCounts = useMemo(() => {
+    const counts: Record<string, number> = { ALL: rolesList.length };
+    ROLE_STATUS_OPTIONS.forEach((option) => {
+      if (option.value !== 'ALL') {
+        counts[option.value] = rolesList.filter((r) => r.status === option.value).length;
+      }
+    });
+    return counts;
+  }, [rolesList]);
+
+  const scopeCounts = useMemo(() => {
+    const counts: Record<string, number> = { ALL: rolesList.length };
+    ROLE_DATA_SCOPE_OPTIONS.forEach((scope) => {
+      counts[scope] = rolesList.filter((r) => r.dataScope === scope).length;
+    });
+    return counts;
+  }, [rolesList]);
 
   const totalPages = Math.ceil(filteredRoles.length / pageSize) || 1;
   const currentData = filteredRoles.slice((currentPage - 1) * pageSize, currentPage * pageSize);
@@ -356,51 +269,31 @@ export const RoleManagementView: React.FC = () => {
 
       {/* Right Column: Search Toolbar & Table */}
       <div className="flex-1 space-y-4 overflow-hidden">
-        {/* Top Search Toolbar matching screenshot */}
-        <div className="p-4 rounded-xl bg-slate-900/90 border border-slate-800 shadow-lg flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-[320px]">
-            {/* 请输入角色名称或编码 */}
-            <div className="relative w-72">
-              <input
-                type="text"
-                value={searchTerm}
-                onChange={(e) => {
-                  setSearchTerm(e.target.value);
-                  setCurrentPage(1);
-                }}
-                placeholder="请输入角色名称或编码"
-                className="w-full pl-8 pr-3 py-1.5 bg-slate-950 border border-slate-700 hover:border-slate-600 rounded-lg text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-cyan-500 transition-colors"
-              />
-              <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-500" />
-            </div>
+        {/* 筛选工具栏：搜索与状态、数据权限范围组合筛选 */}
+        <RoleFilterToolbar
+          searchTerm={searchTerm}
+          onSearchChange={(value) => {
+            setSearchTerm(value);
+            setCurrentPage(1);
+          }}
+          statusFilter={statusFilter}
+          onStatusChange={(value) => {
+            setStatusFilter(value);
+            setCurrentPage(1);
+          }}
+          scopeFilter={scopeFilter}
+          onScopeChange={(value) => {
+            setScopeFilter(value);
+            setCurrentPage(1);
+          }}
+          statusCounts={statusCounts}
+          scopeCounts={scopeCounts}
+          onAdd={() => setIsAddOpen(true)}
+          onBatchDelete={() => alert('请勾选需要批量删除的角色记录')}
+        />
 
-            {/* 搜索 Button */}
-            <button
-              onClick={() => setCurrentPage(1)}
-              className="px-4 py-1.5 bg-cyan-600 hover:bg-cyan-500 text-white rounded-lg font-semibold flex items-center gap-1.5 transition-colors shadow-sm shadow-cyan-900/30 cursor-pointer"
-            >
-              <Search className="w-3.5 h-3.5" />
-              搜索
-            </button>
-          </div>
-
-          {/* Top Right Buttons */}
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setIsAddOpen(true)}
-              className="px-4 py-1.5 bg-cyan-600 hover:bg-cyan-500 text-white rounded-lg font-semibold flex items-center gap-1.5 transition-colors shadow-sm shadow-cyan-950/50 cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              新增角色
-            </button>
-            <button
-              onClick={() => alert('请勾选需要批量删除的角色记录')}
-              className="px-4 py-1.5 bg-rose-900/80 hover:bg-rose-800 text-white rounded-lg font-semibold transition-colors shadow-sm cursor-pointer border border-rose-700"
-            >
-              批量删除
-            </button>
-          </div>
-        </div>
+        {/* 筛选汇总条：由筛选后角色列表实时计算 */}
+        <RoleSummaryStrip summary={summary} />
 
         {/* Data Table */}
         <div className="rounded-xl border border-slate-800 bg-slate-900/90 shadow-xl overflow-hidden">
@@ -645,13 +538,14 @@ export const RoleManagementView: React.FC = () => {
                   <label className="w-24 text-right shrink-0 font-medium text-slate-200">数据权限范围:</label>
                   <select
                     value={editDataScope}
-                    onChange={(e) => setEditDataScope(e.target.value as any)}
+                    onChange={(e) => setEditDataScope(e.target.value as RoleDataScope)}
                     className="flex-1 bg-[#001d33] border border-cyan-800/90 rounded px-3 py-2 text-cyan-100 focus:outline-none focus:border-cyan-400"
                   >
-                    <option value="全局算力集群">全局算力集群</option>
-                    <option value="本处室及下属科室">本处室及下属科室</option>
-                    <option value="已授权设备组">已授权设备组</option>
-                    <option value="仅限本人经办">仅限本人经办</option>
+                    {ROLE_DATA_SCOPE_OPTIONS.map((scope) => (
+                      <option key={scope} value={scope}>
+                        {scope}
+                      </option>
+                    ))}
                   </select>
                 </div>
 
@@ -659,11 +553,14 @@ export const RoleManagementView: React.FC = () => {
                   <label className="w-24 text-right shrink-0 font-medium text-slate-200">状态:</label>
                   <select
                     value={editStatus}
-                    onChange={(e) => setEditStatus(e.target.value as any)}
+                    onChange={(e) => setEditStatus(e.target.value as RoleStatus)}
                     className="flex-1 bg-[#001d33] border border-cyan-800/90 rounded px-3 py-2 text-cyan-100 focus:outline-none focus:border-cyan-400"
                   >
-                    <option value="已启用">已启用</option>
-                    <option value="已停用">已停用</option>
+                    {ROLE_STATUS_OPTIONS.filter((option) => option.value !== 'ALL').map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
                   </select>
                 </div>
               </div>
@@ -790,13 +687,14 @@ export const RoleManagementView: React.FC = () => {
                   <label className="w-24 text-right shrink-0 font-medium text-slate-200">数据权限范围:</label>
                   <select
                     value={newDataScope}
-                    onChange={(e) => setNewDataScope(e.target.value as any)}
+                    onChange={(e) => setNewDataScope(e.target.value as RoleDataScope)}
                     className="flex-1 bg-[#001d33] border border-cyan-800/90 rounded px-3 py-2 text-cyan-100 focus:outline-none focus:border-cyan-400"
                   >
-                    <option value="全局算力集群">全局算力集群</option>
-                    <option value="本处室及下属科室">本处室及下属科室</option>
-                    <option value="已授权设备组">已授权设备组</option>
-                    <option value="仅限本人经办">仅限本人经办</option>
+                    {ROLE_DATA_SCOPE_OPTIONS.map((scope) => (
+                      <option key={scope} value={scope}>
+                        {scope}
+                      </option>
+                    ))}
                   </select>
                 </div>
 

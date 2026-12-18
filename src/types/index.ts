@@ -741,3 +741,39 @@ export interface MessageQueueSummary {
   maxLag: number; // 筛选范围内最大滞后消息量
   partitionOnlineRate: number; // Partition 在线率（%，保留三位小数）
 }
+
+/** 岗位角色数据权限范围 */
+export type RoleDataScope =
+  | '全局算力集群'
+  | '本处室及下属科室'
+  | '已授权设备组'
+  | '仅限本人经办';
+
+/** 岗位角色启用状态 */
+export type RoleStatus = '已启用' | '已停用';
+
+/** 角色管理：单个岗位角色的授权与关联人员信息 */
+export interface RoleItem {
+  id: string;
+  number: number;
+  roleCode: string;
+  roleName: string;
+  permissionCount: number;
+  userCount: number;
+  dataScope: RoleDataScope;
+  status: RoleStatus;
+  updatedAt: string;
+  description: string;
+}
+
+/** 角色管理汇总：由筛选后角色列表实时计算 */
+export interface RoleSummary {
+  total: number; // 筛选后角色数
+  enabled: number; // 已启用角色数
+  disabled: number; // 已停用角色数
+  enabledRate: number; // 启用率（%，保留一位小数）
+  userTotal: number; // 关联人员合计
+  permissionTotal: number; // 授权点数合计
+  avgPermission: number; // 平均授权点数（保留一位小数）
+  byScope: { scope: RoleDataScope; count: number }[]; // 各数据权限范围角色数
+}
