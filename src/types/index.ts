@@ -692,3 +692,52 @@ export interface BigDataCoreSummary {
   totalQps: number; // QPS 合计（次/秒）
   avgGcPauseMs: number; // GC 平均停顿（ms，保留一位小数）
 }
+
+/** 消息中间件集群类型（筛选口径） */
+export type MessageQueueClusterType =
+  | 'Apache Kafka 3.7'
+  | 'Apache RocketMQ 5.2'
+  | 'RabbitMQ 3.13 Cluster';
+
+/** 消息中间件监控：单个集群的内存、Topic 与 Broker 指标 */
+export interface MessageQueueCluster {
+  id: string;
+  name: string;
+  clusterName: string;
+  type: MessageQueueClusterType;
+  ip: string;
+  uptime: string;
+  startTime: string;
+  heapTotalGB: number;
+  heapUsedGB: number;
+  heapFreeGB: number;
+  nonHeapTotalGB: number;
+  nonHeapUsedGB: number;
+  nonHeapFreeGB: number;
+  topicMsgInPerSec: number;
+  topicBytesInPerSec: number;
+  topicBytesOutPerSec: number;
+  topicRejectedBytesPerSec: number;
+  topicFetchFailedCountPerSec: number;
+  syncFailedReplicas: number;
+  leaderReplicas: number;
+  partitionCount: number;
+  offlinePartitions: number;
+  leaderElectionTimeMs: number;
+  consumerProduceFetchTimeMs: number;
+  maxLagFollowerLeader: number;
+}
+
+/** 消息中间件汇总：由筛选后集群列表实时计算 */
+export interface MessageQueueSummary {
+  total: number; // 筛选后集群数
+  partitionCount: number; // Partition 合计
+  leaderReplicas: number; // Leader 副本合计
+  offlinePartitions: number; // 下线 Partition 合计
+  syncFailedReplicas: number; // 同步失效副本合计
+  topicMsgInPerSec: number; // 消息入站速率合计（条/秒）
+  topicBytesInPerSec: number; // 入站字节速率合计（Bytes/s）
+  topicBytesOutPerSec: number; // 出站字节速率合计（Bytes/s）
+  maxLag: number; // 筛选范围内最大滞后消息量
+  partitionOnlineRate: number; // Partition 在线率（%，保留三位小数）
+}

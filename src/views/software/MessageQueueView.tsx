@@ -5,139 +5,41 @@ import {
   Cpu, SlidersHorizontal, ArrowDownLeft, ArrowUpRight, Gauge, ChevronDown, CheckCircle2
 } from 'lucide-react';
 import { MessageQueueTopic } from '../../types';
+import {
+  BROKER_METRIC_OPTIONS,
+  MESSAGE_QUEUE_CLUSTERS,
+  MESSAGE_QUEUE_TYPE_OPTIONS,
+  TOPIC_METRIC_OPTIONS,
+  calcMessageQueueSummary,
+  filterMessageQueueClusters,
+  type MessageQueueTypeFilter,
+} from '../../data/messageQueue';
+import { MessageQueueSummaryStrip } from '../../components/software/MessageQueueSummaryStrip';
+import { MessageQueueMetricCard } from '../../components/software/MessageQueueMetricCard';
 
 interface MessageQueueViewProps {
   topics?: MessageQueueTopic[];
   onRefresh?: () => void;
 }
 
-interface MessageQueueClusterItem {
-  id: string;
-  name: string;
-  clusterName: string;
-  type: 'Apache Kafka 3.7' | 'Apache RocketMQ 5.2' | 'RabbitMQ 3.13 Cluster';
-  ip: string;
-  uptime: string;
-  startTime: string;
-  heapTotalGB: number;
-  heapUsedGB: number;
-  heapFreeGB: number;
-  nonHeapTotalGB: number;
-  nonHeapUsedGB: number;
-  nonHeapFreeGB: number;
-  // Topic Indicators
-  topicMsgInPerSec: number; // 90
-  topicBytesInPerSec: number; // 125
-  topicBytesOutPerSec: number; // 234
-  topicRejectedBytesPerSec: number; // 12
-  topicFetchFailedCountPerSec: number; // 45
-  // Broker Indicators
-  syncFailedReplicas: number; // 0
-  leaderReplicas: number; // 150
-  partitionCount: number; // 568
-  offlinePartitions: number; // 0
-  leaderElectionTimeMs: number; // 90
-  consumerProduceFetchTimeMs: number; // 120
-  maxLagFollowerLeader: number; // 1233
-}
-
-const MQ_TREE_DATA: MessageQueueClusterItem[] = [
-  {
-    id: 'mq-01',
-    name: 'hologram-kafka-cluster-prod',
-    clusterName: 'Kafka 生产核心集群 (KRaft)',
-    type: 'Apache Kafka 3.7',
-    ip: '10.120.40.11:9092',
-    uptime: '158天 12小时 40分',
-    startTime: '2026-06-01 00:00:00',
-    heapTotalGB: 36,
-    heapUsedGB: 12,
-    heapFreeGB: 24,
-    nonHeapTotalGB: 36,
-    nonHeapUsedGB: 8,
-    nonHeapFreeGB: 28,
-    topicMsgInPerSec: 90,
-    topicBytesInPerSec: 125,
-    topicBytesOutPerSec: 234,
-    topicRejectedBytesPerSec: 12,
-    topicFetchFailedCountPerSec: 45,
-    syncFailedReplicas: 0,
-    leaderReplicas: 150,
-    partitionCount: 568,
-    offlinePartitions: 0,
-    leaderElectionTimeMs: 90,
-    consumerProduceFetchTimeMs: 120,
-    maxLagFollowerLeader: 1233,
-  },
-  {
-    id: 'mq-02',
-    name: 'hologram-rocketmq-trade-bus',
-    clusterName: 'RocketMQ 交易消息总线',
-    type: 'Apache RocketMQ 5.2',
-    ip: '10.120.40.15:9876',
-    uptime: '88天 06小时 15分',
-    startTime: '2026-08-09 14:00:00',
-    heapTotalGB: 36,
-    heapUsedGB: 15,
-    heapFreeGB: 21,
-    nonHeapTotalGB: 36,
-    nonHeapUsedGB: 10,
-    nonHeapFreeGB: 26,
-    topicMsgInPerSec: 180,
-    topicBytesInPerSec: 260,
-    topicBytesOutPerSec: 480,
-    topicRejectedBytesPerSec: 0,
-    topicFetchFailedCountPerSec: 8,
-    syncFailedReplicas: 0,
-    leaderReplicas: 210,
-    partitionCount: 840,
-    offlinePartitions: 0,
-    leaderElectionTimeMs: 45,
-    consumerProduceFetchTimeMs: 85,
-    maxLagFollowerLeader: 420,
-  },
-  {
-    id: 'mq-03',
-    name: 'hologram-rabbitmq-async-tasks',
-    clusterName: 'RabbitMQ 异步任务队列',
-    type: 'RabbitMQ 3.13 Cluster',
-    ip: '10.120.40.20:5672',
-    uptime: '45天 20小时 10分',
-    startTime: '2026-09-21 08:30:00',
-    heapTotalGB: 36,
-    heapUsedGB: 9,
-    heapFreeGB: 27,
-    nonHeapTotalGB: 36,
-    nonHeapUsedGB: 6,
-    nonHeapFreeGB: 30,
-    topicMsgInPerSec: 45,
-    topicBytesInPerSec: 85,
-    topicBytesOutPerSec: 140,
-    topicRejectedBytesPerSec: 0,
-    topicFetchFailedCountPerSec: 2,
-    syncFailedReplicas: 0,
-    leaderReplicas: 90,
-    partitionCount: 360,
-    offlinePartitions: 0,
-    leaderElectionTimeMs: 25,
-    consumerProduceFetchTimeMs: 60,
-    maxLagFollowerLeader: 150,
-  },
-];
-
 export const MessageQueueView: React.FC<MessageQueueViewProps> = ({ onRefresh }) => {
   const [searchTerm, setSearchTerm] = useState('');
+  const [typeFilter, setTypeFilter] = useState<MessageQueueTypeFilter>('all');
   const [selectedId, setSelectedId] = useState<string>('mq-01');
   const [selectedTopicMetricIndex, setSelectedTopicMetricIndex] = useState<string>('测试指标1');
   const [selectedBrokerMetricIndex, setSelectedBrokerMetricIndex] = useState<string>('测试指标1');
 
-  const selectedMq = MQ_TREE_DATA.find(m => m.id === selectedId) || MQ_TREE_DATA[0];
-
-  const filteredClusters = MQ_TREE_DATA.filter(item =>
-    item.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    item.clusterName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    item.ip.includes(searchTerm)
+  const filteredClusters = filterMessageQueueClusters(
+    MESSAGE_QUEUE_CLUSTERS,
+    searchTerm,
+    typeFilter,
   );
+  const summary = calcMessageQueueSummary(filteredClusters);
+  // 详情跟随筛选：当前选中不在筛选结果内时回退到筛选后第一个集群
+  const selectedMq =
+    filteredClusters.find(m => m.id === selectedId) ||
+    filteredClusters[0] ||
+    MESSAGE_QUEUE_CLUSTERS[0];
 
   const heapUsedPercent = ((selectedMq.heapUsedGB / selectedMq.heapTotalGB) * 100).toFixed(1);
   const nonHeapUsedPercent = ((selectedMq.nonHeapUsedGB / selectedMq.nonHeapTotalGB) * 100).toFixed(1);
@@ -181,6 +83,8 @@ export const MessageQueueView: React.FC<MessageQueueViewProps> = ({ onRefresh })
         </div>
       </div>
 
+      <MessageQueueSummaryStrip summary={summary} />
+
       {/* Main Grid Workspace: Left 消息监控列表 + Right Telemetry Panels */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
 
@@ -194,7 +98,7 @@ export const MessageQueueView: React.FC<MessageQueueViewProps> = ({ onRefresh })
               消息监控列表
             </span>
             <span className="text-[10px] font-mono text-cyan-400 px-1.5 py-0.5 rounded bg-cyan-500/10 border border-cyan-500/20">
-              {MQ_TREE_DATA.length} 集群
+              {filteredClusters.length} / {MESSAGE_QUEUE_CLUSTERS.length} 集群
             </span>
           </div>
 
@@ -209,6 +113,18 @@ export const MessageQueueView: React.FC<MessageQueueViewProps> = ({ onRefresh })
               className="w-full bg-slate-950 border border-slate-800 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-blue-500 font-mono"
             />
           </div>
+
+          <select
+            value={typeFilter}
+            onChange={(e) => setTypeFilter(e.target.value as MessageQueueTypeFilter)}
+            className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-cyan-300 font-mono focus:outline-none focus:border-cyan-500"
+          >
+            {MESSAGE_QUEUE_TYPE_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
 
           {/* Tree Nodes List */}
           <div className="space-y-1 font-mono text-xs pt-1">
@@ -235,12 +151,21 @@ export const MessageQueueView: React.FC<MessageQueueViewProps> = ({ onRefresh })
                   <ChevronRight className={`w-3.5 h-3.5 text-slate-500 ${selectedId === item.id ? 'text-blue-300' : ''}`} />
                 </button>
               ))}
+              {filteredClusters.length === 0 && (
+                <div className="px-3 py-4 text-center text-[11px] text-slate-500">
+                  无符合条件的集群
+                </div>
+              )}
             </div>
           </div>
 
           <div className="pt-2 text-[10px] text-slate-500 font-mono border-t border-slate-800/80 flex justify-between">
-            <span>吞吐 SLA: 99.999%</span>
-            <span className="text-emerald-400">副本同步无缺损</span>
+            <span>Partition 在线率: {summary.partitionOnlineRate.toFixed(3)}%</span>
+            <span className={summary.syncFailedReplicas > 0 ? 'text-rose-400' : 'text-emerald-400'}>
+              {summary.syncFailedReplicas > 0
+                ? `同步失效副本 ${summary.syncFailedReplicas} 个`
+                : '副本同步无缺损'}
+            </span>
           </div>
         </div>
 
@@ -362,63 +287,35 @@ export const MessageQueueView: React.FC<MessageQueueViewProps> = ({ onRefresh })
                 onChange={(e) => setSelectedTopicMetricIndex(e.target.value)}
                 className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-1 text-xs text-cyan-300 font-mono focus:outline-none focus:border-cyan-500"
               >
-                <option value="测试指标1">测试指标1</option>
-                <option value="核心消费数据流">核心消费数据流</option>
-                <option value="高吞吐写流控">高吞吐写流控</option>
+                {TOPIC_METRIC_OPTIONS.map((option) => (
+                  <option key={option} value={option}>{option}</option>
+                ))}
               </select>
             </div>
 
             {/* 5 Big Telemetry Metric Cards matching screenshot */}
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 font-mono text-center">
-              <div className="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800 flex flex-col justify-between">
-                <div className="text-2xl font-black text-rose-500">
-                  {selectedMq.topicMsgInPerSec}
-                </div>
-                <div className="text-[11px] text-slate-400 font-sans mt-2 leading-tight">
-                  topic消息入站速率(信息)<br />
-                  <span className="text-[10px] text-slate-500 font-mono">(Message/s)</span>
-                </div>
-              </div>
-
-              <div className="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800 flex flex-col justify-between">
-                <div className="text-2xl font-black text-cyan-300">
-                  {selectedMq.topicBytesInPerSec}
-                </div>
-                <div className="text-[11px] text-slate-400 font-sans mt-2 leading-tight">
-                  topic消息入站速率(字节)<br />
-                  <span className="text-[10px] text-slate-500 font-mono">(Bytes/s)</span>
-                </div>
-              </div>
-
-              <div className="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800 flex flex-col justify-between">
-                <div className="text-2xl font-black text-cyan-300">
-                  {selectedMq.topicBytesOutPerSec}
-                </div>
-                <div className="text-[11px] text-slate-400 font-sans mt-2 leading-tight">
-                  topic消息出站速率<br />
-                  <span className="text-[10px] text-slate-500 font-mono">(Bytes/s)</span>
-                </div>
-              </div>
-
-              <div className="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800 flex flex-col justify-between">
-                <div className="text-2xl font-black text-cyan-300">
-                  {selectedMq.topicRejectedBytesPerSec}
-                </div>
-                <div className="text-[11px] text-slate-400 font-sans mt-2 leading-tight">
-                  topic请求被拒绝的速率<br />
-                  <span className="text-[10px] text-slate-500 font-mono">(Bytes/s)</span>
-                </div>
-              </div>
-
-              <div className="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800 flex flex-col justify-between">
-                <div className="text-2xl font-black text-cyan-300">
-                  {selectedMq.topicFetchFailedCountPerSec}
-                </div>
-                <div className="text-[11px] text-slate-400 font-sans mt-2 leading-tight">
-                  topic每秒fetch<br />
-                  请求失败数量(条)
-                </div>
-              </div>
+              <MessageQueueMetricCard
+                value={selectedMq.topicMsgInPerSec}
+                valueClassName="text-rose-500"
+                label={<>topic消息入站速率(信息)<br /><span className="text-[10px] text-slate-500 font-mono">(Message/s)</span></>}
+              />
+              <MessageQueueMetricCard
+                value={selectedMq.topicBytesInPerSec}
+                label={<>topic消息入站速率(字节)<br /><span className="text-[10px] text-slate-500 font-mono">(Bytes/s)</span></>}
+              />
+              <MessageQueueMetricCard
+                value={selectedMq.topicBytesOutPerSec}
+                label={<>topic消息出站速率<br /><span className="text-[10px] text-slate-500 font-mono">(Bytes/s)</span></>}
+              />
+              <MessageQueueMetricCard
+                value={selectedMq.topicRejectedBytesPerSec}
+                label={<>topic请求被拒绝的速率<br /><span className="text-[10px] text-slate-500 font-mono">(Bytes/s)</span></>}
+              />
+              <MessageQueueMetricCard
+                value={selectedMq.topicFetchFailedCountPerSec}
+                label={<>topic每秒fetch<br />请求失败数量(条)</>}
+              />
             </div>
           </div>
 
@@ -436,79 +333,31 @@ export const MessageQueueView: React.FC<MessageQueueViewProps> = ({ onRefresh })
                 onChange={(e) => setSelectedBrokerMetricIndex(e.target.value)}
                 className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-1 text-xs text-blue-300 font-mono focus:outline-none focus:border-blue-500"
               >
-                <option value="测试指标1">测试指标1</option>
-                <option value="Broker集群多副本">Broker集群多副本</option>
-                <option value="ConsumerLag耗时">ConsumerLag耗时</option>
+                {BROKER_METRIC_OPTIONS.map((option) => (
+                  <option key={option} value={option}>{option}</option>
+                ))}
               </select>
             </div>
 
             {/* 7 Big Telemetry Metric Cards matching screenshot layout */}
             <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3 font-mono text-center">
-              <div className="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800 flex flex-col justify-between">
-                <div className="text-2xl font-black text-cyan-300">
-                  {selectedMq.syncFailedReplicas}
-                </div>
-                <div className="text-[11px] text-slate-400 font-sans mt-2 leading-tight">
-                  同步失效副本数
-                </div>
-              </div>
-
-              <div className="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800 flex flex-col justify-between">
-                <div className="text-2xl font-black text-cyan-300">
-                  {selectedMq.leaderReplicas}
-                </div>
-                <div className="text-[11px] text-slate-400 font-sans mt-2 leading-tight">
-                  Leader副本数
-                </div>
-              </div>
-
-              <div className="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800 flex flex-col justify-between">
-                <div className="text-2xl font-black text-cyan-300">
-                  {selectedMq.partitionCount}
-                </div>
-                <div className="text-[11px] text-slate-400 font-sans mt-2 leading-tight">
-                  Partition数量
-                </div>
-              </div>
-
-              <div className="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800 flex flex-col justify-between">
-                <div className="text-2xl font-black text-cyan-300">
-                  {selectedMq.offlinePartitions}
-                </div>
-                <div className="text-[11px] text-slate-400 font-sans mt-2 leading-tight">
-                  下线Partition数量
-                </div>
-              </div>
-
-              <div className="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800 flex flex-col justify-between">
-                <div className="text-2xl font-black text-cyan-300">
-                  {selectedMq.leaderElectionTimeMs}
-                </div>
-                <div className="text-[11px] text-slate-400 font-sans mt-2 leading-tight">
-                  Leader选举<br />
-                  速率 (ms)
-                </div>
-              </div>
-
-              <div className="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800 flex flex-col justify-between">
-                <div className="text-2xl font-black text-cyan-300">
-                  {selectedMq.consumerProduceFetchTimeMs}
-                </div>
-                <div className="text-[10px] text-slate-400 font-sans mt-1 leading-tight">
-                  请求FetchConsumer耗费的所有时间 (ms)<br />
-                  请求produce所耗费的所有时间 (ms)
-                </div>
-              </div>
-
-              <div className="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800 flex flex-col justify-between">
-                <div className="text-2xl font-black text-cyan-300">
-                  {selectedMq.maxLagFollowerLeader}
-                </div>
-                <div className="text-[11px] text-slate-400 font-sans mt-2 leading-tight">
-                  滞后follower和leader<br />
-                  最大消息量
-                </div>
-              </div>
+              <MessageQueueMetricCard value={selectedMq.syncFailedReplicas} label="同步失效副本数" />
+              <MessageQueueMetricCard value={selectedMq.leaderReplicas} label="Leader副本数" />
+              <MessageQueueMetricCard value={selectedMq.partitionCount} label="Partition数量" />
+              <MessageQueueMetricCard value={selectedMq.offlinePartitions} label="下线Partition数量" />
+              <MessageQueueMetricCard
+                value={selectedMq.leaderElectionTimeMs}
+                label={<>Leader选举<br />速率 (ms)</>}
+              />
+              <MessageQueueMetricCard
+                value={selectedMq.consumerProduceFetchTimeMs}
+                labelClassName="text-[10px] text-slate-400 font-sans mt-1 leading-tight"
+                label={<>请求FetchConsumer耗费的所有时间 (ms)<br />请求produce所耗费的所有时间 (ms)</>}
+              />
+              <MessageQueueMetricCard
+                value={selectedMq.maxLagFollowerLeader}
+                label={<>滞后follower和leader<br />最大消息量</>}
+              />
             </div>
           </div>
 
