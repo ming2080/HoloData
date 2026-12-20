@@ -1,121 +1,19 @@
 import React, { useState, useMemo } from 'react';
 import { ShieldCheck, Lock, Key, Globe, Search, Plus, ChevronLeft, ChevronRight, UserCheck, AlertTriangle } from 'lucide-react';
-
-export interface HostAccountItem {
-  id: string;
-  number: number;
-  hostName: string;
-  managementIp: string;
-  osType: 'Linux' | 'Windows' | 'BMC/IPMI' | 'Kubernetes';
-  accountName: string;
-  createdAt: string;
-  updater: string;
-  updatedAt: string;
-  description: string;
-}
-
-const INITIAL_HOST_ACCOUNTS: HostAccountItem[] = [
-  {
-    id: 'ACC-001',
-    number: 1,
-    hostName: 'gpu-cluster-node-01',
-    managementIp: '10.120.99.15',
-    osType: 'Linux',
-    accountName: 'admin',
-    createdAt: '2026-11-01 09:00:00',
-    updater: '程总工',
-    updatedAt: '2026-11-06 12:12:20',
-    description: 'H800 算力节点 root 运维管理账号',
-  },
-  {
-    id: 'ACC-002',
-    number: 2,
-    hostName: 'storage-nas-02',
-    managementIp: '10.120.98.22',
-    osType: 'Windows',
-    accountName: 'administrator',
-    createdAt: '2026-11-02 10:15:00',
-    updater: '李健',
-    updatedAt: '2026-11-06 11:30:15',
-    description: 'Windows 存储网关域控管理员账户',
-  },
-  {
-    id: 'ACC-003',
-    number: 3,
-    hostName: 'k8s-master-01',
-    managementIp: '10.120.99.10',
-    osType: 'Linux',
-    accountName: 'root',
-    createdAt: '2026-11-02 14:20:00',
-    updater: '赵敏',
-    updatedAt: '2026-11-05 16:40:10',
-    description: 'Kubernetes 控制平面集群主节点超级账号',
-  },
-  {
-    id: 'ACC-004',
-    number: 4,
-    hostName: 'db-pg-replica-03',
-    managementIp: '10.120.99.40',
-    osType: 'Linux',
-    accountName: 'postgres',
-    createdAt: '2026-11-03 08:30:00',
-    updater: '郑秀',
-    updatedAt: '2026-11-05 09:20:00',
-    description: 'PostgreSQL 16 数据库实例管理账号',
-  },
-  {
-    id: 'ACC-005',
-    number: 5,
-    hostName: 'switch-spine-01',
-    managementIp: '10.120.254.1',
-    osType: 'BMC/IPMI',
-    accountName: 'sysop',
-    createdAt: '2026-11-03 11:00:00',
-    updater: '吴刚',
-    updatedAt: '2026-11-04 15:10:00',
-    description: '400G Spine 核心交换机带外网管账号',
-  },
-  {
-    id: 'ACC-006',
-    number: 6,
-    hostName: 'clickhouse-lake-01',
-    managementIp: '10.120.98.55',
-    osType: 'Linux',
-    accountName: 'default',
-    createdAt: '2026-11-04 13:40:00',
-    updater: '王芳',
-    updatedAt: '2026-11-04 18:20:00',
-    description: 'ClickHouse 数据湖分布式分析管理员账号',
-  },
-  {
-    id: 'ACC-007',
-    number: 7,
-    hostName: 'gateway-nginx-01',
-    managementIp: '10.120.99.88',
-    osType: 'Linux',
-    accountName: 'admin',
-    createdAt: '2026-11-04 16:00:00',
-    updater: '黄蓉',
-    updatedAt: '2026-11-03 14:00:00',
-    description: 'API 网关反向代理控制台管理员账号',
-  },
-  {
-    id: 'ACC-008',
-    number: 8,
-    hostName: 'server-dell-r760',
-    managementIp: '10.120.99.100',
-    osType: 'BMC/IPMI',
-    accountName: 'root',
-    createdAt: '2026-11-05 09:10:00',
-    updater: '李健',
-    updatedAt: '2026-11-03 10:00:00',
-    description: 'Dell iDRAC 带外控制器管理账号',
-  },
-];
+import type { HostAccountItem, HostOsType } from '../../types';
+import {
+  HOST_OS_TYPES,
+  HOST_OS_TYPE_FILTER_OPTIONS,
+  INITIAL_HOST_ACCOUNTS,
+  summarizeHostAccounts,
+  type HostOsTypeFilter,
+} from '../../data/hostAccounts';
+import { AccountSummaryStrip } from '../../components/security/AccountSummaryStrip';
 
 export const AccountManagementView: React.FC = () => {
   const [accountsList, setAccountsList] = useState<HostAccountItem[]>(INITIAL_HOST_ACCOUNTS);
   const [searchTerm, setSearchTerm] = useState('');
+  const [osTypeFilter, setOsTypeFilter] = useState<HostOsTypeFilter>('ALL');
   const [currentPage, setCurrentPage] = useState(1);
   const [jumpPage, setJumpPage] = useState('');
   const pageSize = 10;
@@ -129,25 +27,28 @@ export const AccountManagementView: React.FC = () => {
   // New account form state
   const [newHostName, setNewHostName] = useState('');
   const [newManagementIp, setNewManagementIp] = useState('');
-  const [newOsType, setNewOsType] = useState<'Linux' | 'Windows' | 'BMC/IPMI' | 'Kubernetes'>('Linux');
+  const [newOsType, setNewOsType] = useState<HostOsType>('Linux');
   const [newAccountName, setNewAccountName] = useState('');
   const [newDescription, setNewDescription] = useState('');
 
   // Edit account form state
   const [editHostName, setEditHostName] = useState('');
   const [editManagementIp, setEditManagementIp] = useState('');
-  const [editOsType, setEditOsType] = useState<'Linux' | 'Windows' | 'BMC/IPMI' | 'Kubernetes'>('Linux');
+  const [editOsType, setEditOsType] = useState<HostOsType>('Linux');
   const [editAccountName, setEditAccountName] = useState('');
   const [editDescription, setEditDescription] = useState('');
 
   const filteredAccounts = useMemo(() => {
     return accountsList.filter(
       (a) =>
-        a.accountName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        a.hostName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        a.managementIp.includes(searchTerm)
+        (osTypeFilter === 'ALL' || a.osType === osTypeFilter) &&
+        (a.accountName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          a.hostName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          a.managementIp.includes(searchTerm))
     );
-  }, [accountsList, searchTerm]);
+  }, [accountsList, searchTerm, osTypeFilter]);
+
+  const summary = useMemo(() => summarizeHostAccounts(filteredAccounts), [filteredAccounts]);
 
   const totalPages = Math.ceil(filteredAccounts.length / pageSize) || 1;
   const currentData = filteredAccounts.slice((currentPage - 1) * pageSize, currentPage * pageSize);
@@ -250,6 +151,22 @@ export const AccountManagementView: React.FC = () => {
             <Search className="w-3.5 h-3.5" />
             搜索
           </button>
+
+          {/* 操作系统类型筛选 */}
+          <select
+            value={osTypeFilter}
+            onChange={(e) => {
+              setOsTypeFilter(e.target.value as HostOsTypeFilter);
+              setCurrentPage(1);
+            }}
+            className="px-3 py-1.5 bg-slate-950 border border-slate-700 hover:border-slate-600 rounded-lg text-slate-200 focus:outline-none focus:border-cyan-500 transition-colors cursor-pointer"
+          >
+            {HOST_OS_TYPE_FILTER_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
         </div>
 
         {/* 新增 Button Top Right */}
@@ -261,6 +178,9 @@ export const AccountManagementView: React.FC = () => {
           新增
         </button>
       </div>
+
+      {/* 筛选汇总条：由筛选后账户列表实时计算 */}
+      <AccountSummaryStrip summary={summary} />
 
       {/* Data Table matching screenshot columns: 编号, 主机名, 管理IP, 类型, 账户名, 产生时间, 更新人, 更新时间, 操作 */}
       <div className="rounded-xl border border-slate-800 bg-slate-900/90 shadow-xl overflow-hidden">
@@ -489,13 +409,14 @@ export const AccountManagementView: React.FC = () => {
                   <label className="w-24 text-right shrink-0 font-medium text-slate-200">操作系统类型:</label>
                   <select
                     value={editOsType}
-                    onChange={(e) => setEditOsType(e.target.value as any)}
+                    onChange={(e) => setEditOsType(e.target.value as HostOsType)}
                     className="flex-1 bg-[#001d33] border border-cyan-800/90 rounded px-3 py-2 text-cyan-100 focus:outline-none focus:border-cyan-400"
                   >
-                    <option value="Linux">Linux</option>
-                    <option value="Windows">Windows</option>
-                    <option value="BMC/IPMI">BMC/IPMI</option>
-                    <option value="Kubernetes">Kubernetes</option>
+                    {HOST_OS_TYPES.map((osType) => (
+                      <option key={osType} value={osType}>
+                        {osType}
+                      </option>
+                    ))}
                   </select>
                 </div>
 
@@ -629,13 +550,14 @@ export const AccountManagementView: React.FC = () => {
                   <label className="w-24 text-right shrink-0 font-medium text-slate-200">操作系统类型:</label>
                   <select
                     value={newOsType}
-                    onChange={(e) => setNewOsType(e.target.value as any)}
+                    onChange={(e) => setNewOsType(e.target.value as HostOsType)}
                     className="flex-1 bg-[#001d33] border border-cyan-800/90 rounded px-3 py-2 text-cyan-100 focus:outline-none focus:border-cyan-400"
                   >
-                    <option value="Linux">Linux</option>
-                    <option value="Windows">Windows</option>
-                    <option value="BMC/IPMI">BMC/IPMI</option>
-                    <option value="Kubernetes">Kubernetes</option>
+                    {HOST_OS_TYPES.map((osType) => (
+                      <option key={osType} value={osType}>
+                        {osType}
+                      </option>
+                    ))}
                   </select>
                 </div>
 

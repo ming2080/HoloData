@@ -777,3 +777,29 @@ export interface RoleSummary {
   avgPermission: number; // 平均授权点数（保留一位小数）
   byScope: { scope: RoleDataScope; count: number }[]; // 各数据权限范围角色数
 }
+
+/** 主机账户操作系统类型 */
+export type HostOsType = 'Linux' | 'Windows' | 'BMC/IPMI' | 'Kubernetes';
+
+/** 账户管理：单个主机运维账户凭据信息 */
+export interface HostAccountItem {
+  id: string;
+  number: number;
+  hostName: string;
+  managementIp: string;
+  osType: HostOsType;
+  accountName: string;
+  createdAt: string;
+  updater: string;
+  updatedAt: string;
+  description: string;
+}
+
+/** 账户管理汇总：由筛选后账户列表实时计算 */
+export interface HostAccountSummary {
+  total: number; // 筛选后账户数
+  byOsType: { osType: HostOsType; count: number }[]; // 各操作系统类型账户数
+  hostTotal: number; // 涉及主机数（去重）
+  updaterTotal: number; // 更新人数（去重）
+  latestUpdatedAt: string; // 最近更新时间，无数据时为 --
+}
