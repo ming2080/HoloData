@@ -5,6 +5,7 @@ import { WebMiddlewareMonitorView } from './WebMiddlewareMonitorView';
 import { MessageQueueView } from '../software/MessageQueueView';
 import { CacheMiddlewareMonitorView } from './CacheMiddlewareMonitorView';
 import { MiddlewareMonitorStatsView } from './MiddlewareMonitorStatsView';
+import { summarizeComputeJobs } from '../../data/computeEngine';
 
 interface Props {
   components: SoftwareComponent[];
@@ -34,6 +35,9 @@ export const MiddlewareMonitorView: React.FC<Props> = ({
       setActiveSubTab(initialSubTab);
     }
   }, [initialSubTab]);
+
+  // 计算作业汇总与计算引擎页共用同一口径，由传入作业列表实时计算
+  const computeSummary = summarizeComputeJobs(computeJobs);
 
   return (
     <div className="space-y-5">
@@ -74,6 +78,14 @@ export const MiddlewareMonitorView: React.FC<Props> = ({
               <Zap className="w-3.5 h-3.5 text-purple-400" />
               <span className="text-slate-400">缓存命中:</span>
               <span className="text-purple-300 font-bold">99.9%</span>
+            </div>
+            <div className="px-3 py-1.5 rounded-lg bg-slate-950/60 border border-slate-800 flex items-center gap-2">
+              <Server className="w-3.5 h-3.5 text-cyan-400" />
+              <span className="text-slate-400">计算作业:</span>
+              <span className="text-cyan-300 font-bold">
+                运行中 {computeSummary.runningTotal}/{computeSummary.total} ·{' '}
+                {computeSummary.totalRecordsPerSec.toLocaleString()} rec/s
+              </span>
             </div>
           </div>
         </div>

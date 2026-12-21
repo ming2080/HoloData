@@ -340,20 +340,54 @@ export interface SoftwareComponent {
   }[];
 }
 
+export type ComputeEngineName =
+  | 'Apache Flink 1.19'
+  | 'Apache Spark 3.5'
+  | 'Ray 2.10'
+  | 'Trino 440';
+
+export type ComputeJobType =
+  | 'Streaming'
+  | 'Batch'
+  | 'Micro-batch'
+  | 'Interactive SQL';
+
+export type ComputeJobStatus =
+  | 'RUNNING'
+  | 'FINISHED'
+  | 'FAILED'
+  | 'RESTARTING';
+
+export type ComputeBackpressure = 'NONE' | 'LOW' | 'HIGH';
+
 export interface ComputeJob {
   id: string;
-  engine: 'Apache Flink 1.19' | 'Apache Spark 3.5' | 'Ray 2.10' | 'Trino 440';
+  engine: ComputeEngineName;
   name: string;
-  type: 'Streaming' | 'Batch' | 'Micro-batch' | 'Interactive SQL';
+  type: ComputeJobType;
   parallelism: number;
   allocatedCores: number;
   allocatedMemoryGB: number;
   startTime: string;
   duration: string;
-  status: 'RUNNING' | 'FINISHED' | 'FAILED' | 'RESTARTING';
+  status: ComputeJobStatus;
   recordsPerSec: number;
   checkpointLatencyMs?: number;
-  backpressure: 'NONE' | 'LOW' | 'HIGH';
+  backpressure: ComputeBackpressure;
+}
+
+/** 计算引擎页汇总：全部由筛选后作业列表实时计算 */
+export interface ComputeJobSummary {
+  total: number; // 筛选后作业数
+  runningTotal: number; // 运行中作业数
+  streamingTotal: number; // 流计算作业数
+  totalRecordsPerSec: number; // 处理速率合计（条/秒）
+  totalCores: number; // 分配算力合计（Cores）
+  totalMemoryGB: number; // 分配内存合计（GB）
+  backpressureTotal: number; // 存在反压（LOW/HIGH）的作业数
+  avgCheckpointLatencyMs: number | null; // 检查点平均延迟，无数据时为 null
+  byEngine: { engine: ComputeEngineName; count: number }[]; // 各引擎作业数
+  byStatus: { status: ComputeJobStatus; count: number }[]; // 各状态作业数
 }
 
 export interface MessageQueueTopic {

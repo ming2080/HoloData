@@ -11,7 +11,6 @@ import {
   INITIAL_NETWORKS,
   INITIAL_RACKS,
   INITIAL_COMPONENTS,
-  INITIAL_COMPUTE_JOBS,
   INITIAL_TOPICS,
   INITIAL_QUERIES,
   INITIAL_ALARMS,
@@ -28,6 +27,7 @@ import {
   INITIAL_ELECTRONIC_TAGS,
 } from './data/mockData';
 import { INITIAL_CONFIG_PARAMS } from './data/clusterConfig';
+import { INITIAL_COMPUTE_JOBS } from './data/computeEngine';
 
 // Layout
 import { Header } from './components/layout/Header';
