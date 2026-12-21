@@ -20,7 +20,6 @@ import {
   INITIAL_USERS,
   INITIAL_ROLES,
   INITIAL_AUDIT_LOGS,
-  INITIAL_CONFIG_PARAMS,
   INITIAL_AGENTS,
   INITIAL_KNOWLEDGE_ARTICLES,
   INITIAL_OS_METRICS,
@@ -28,6 +27,7 @@ import {
   INITIAL_DATABASES,
   INITIAL_ELECTRONIC_TAGS,
 } from './data/mockData';
+import { INITIAL_CONFIG_PARAMS } from './data/clusterConfig';
 
 // Layout
 import { Header } from './components/layout/Header';

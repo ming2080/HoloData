@@ -533,6 +533,18 @@ export interface ClusterConfigParam {
   description: string;
 }
 
+/** 集群配置生效机制筛选：全部 / 动态热生效 / 需滚动重启 */
+export type ClusterConfigApplyFilter = 'ALL' | 'DYNAMIC' | 'RESTART';
+
+/** 集群配置汇总：由筛选后参数列表实时计算 */
+export interface ClusterConfigSummary {
+  total: number; // 筛选后参数数
+  modifiedTotal: number; // 已偏离出厂默认值的参数数
+  dynamicTotal: number; // 动态热生效参数数
+  componentTotal: number; // 涉及组件数（去重）
+  latestModifiedAt: string; // 最近修改日期，无数据时为 --
+}
+
 export interface TelemetryAgent {
   id: string;
   hostname: string;

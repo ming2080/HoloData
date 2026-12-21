@@ -1,6 +1,13 @@
-import React, { useState } from 'react';
-import { Sliders, RefreshCw, CheckCircle2, RotateCcw, Edit2, AlertCircle } from 'lucide-react';
-import { ClusterConfigParam } from '../../types';
+import React, { useMemo, useState } from 'react';
+import { Sliders, RefreshCw, CheckCircle2, RotateCcw, Edit2, AlertCircle, Search } from 'lucide-react';
+import { ClusterConfigApplyFilter, ClusterConfigParam } from '../../types';
+import {
+  CLUSTER_CONFIG_APPLY_FILTER_OPTIONS,
+  clusterConfigApplyLabel,
+  clusterConfigComponents,
+  isClusterConfigModified,
+  summarizeClusterConfig,
+} from '../../data/clusterConfig';
 
 interface ClusterConfigViewProps {
   params: ClusterConfigParam[];
@@ -13,6 +20,27 @@ export const ClusterConfigView: React.FC<ClusterConfigViewProps> = ({
 }) => {
   const [editingParam, setEditingParam] = useState<ClusterConfigParam | null>(null);
   const [editValue, setEditValue] = useState('');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [componentFilter, setComponentFilter] = useState('ALL');
+  const [applyFilter, setApplyFilter] = useState<ClusterConfigApplyFilter>('ALL');
+  const [modifiedOnly, setModifiedOnly] = useState(false);
+
+  const components = useMemo(() => clusterConfigComponents(params), [params]);
+
+  const filteredParams = useMemo(() => {
+    const keyword = searchTerm.trim().toLowerCase();
+    return params.filter((param) => {
+      if (componentFilter !== 'ALL' && param.component !== componentFilter) return false;
+      if (applyFilter === 'DYNAMIC' && !param.dynamicApply) return false;
+      if (applyFilter === 'RESTART' && param.dynamicApply) return false;
+      if (modifiedOnly && !isClusterConfigModified(param)) return false;
+      if (!keyword) return true;
+      return [param.component, param.paramKey, param.description, param.lastModifiedBy]
+        .some((field) => field.toLowerCase().includes(keyword));
+    });
+  }, [params, searchTerm, componentFilter, applyFilter, modifiedOnly]);
+
+  const summary = useMemo(() => summarizeClusterConfig(filteredParams), [filteredParams]);
 
   const handleStartEdit = (param: ClusterConfigParam) => {
     setEditingParam(param);
@@ -48,6 +76,57 @@ export const ClusterConfigView: React.FC<ClusterConfigViewProps> = ({
         </span>
       </div>
 
+      {/* Filters & Summary */}
+      <div className="rounded-xl border border-slate-800 bg-slate-900/90 p-4 space-y-3">
+        <div className="flex flex-col lg:flex-row lg:items-center gap-3 text-xs">
+          <div className="relative w-full lg:w-72">
+            <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-500" />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="搜索参数键名、组件、说明或修改人..."
+              className="w-full pl-9 pr-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-cyan-500"
+            />
+          </div>
+          <select
+            value={componentFilter}
+            onChange={(e) => setComponentFilter(e.target.value)}
+            className="px-2.5 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-slate-200 focus:outline-none focus:border-cyan-500"
+          >
+            <option value="ALL">全部组件</option>
+            {components.map((component) => (
+              <option key={component} value={component}>{component}</option>
+            ))}
+          </select>
+          <select
+            value={applyFilter}
+            onChange={(e) => setApplyFilter(e.target.value as ClusterConfigApplyFilter)}
+            className="px-2.5 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-slate-200 focus:outline-none focus:border-cyan-500"
+          >
+            {CLUSTER_CONFIG_APPLY_FILTER_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>{option.label}</option>
+            ))}
+          </select>
+          <label className="flex items-center gap-1.5 text-slate-300 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={modifiedOnly}
+              onChange={(e) => setModifiedOnly(e.target.checked)}
+              className="accent-cyan-500"
+            />
+            仅看已调优（偏离默认值）
+          </label>
+        </div>
+        <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-slate-400">
+          <span>筛选后参数 <span className="text-slate-100 font-semibold tabular-nums">{summary.total}</span> 项</span>
+          <span>已调优 <span className="text-amber-400 font-semibold tabular-nums">{summary.modifiedTotal}</span> 项</span>
+          <span>动态热生效 <span className="text-emerald-400 font-semibold tabular-nums">{summary.dynamicTotal}</span> 项</span>
+          <span>涉及组件 <span className="text-slate-100 font-semibold tabular-nums">{summary.componentTotal}</span> 个</span>
+          <span>最近修改 <span className="text-slate-100 font-mono tabular-nums">{summary.latestModifiedAt}</span></span>
+        </div>
+      </div>
+
       {/* Params Table */}
       <div className="rounded-xl border border-slate-800 bg-slate-900/90 overflow-hidden shadow-sm">
         <div className="overflow-x-auto">
@@ -65,8 +144,8 @@ export const ClusterConfigView: React.FC<ClusterConfigViewProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/80">
-              {params.map((param) => {
-                const isModified = param.currentValue !== param.defaultValue;
+              {filteredParams.map((param) => {
+                const isModified = isClusterConfigModified(param);
                 return (
                   <tr key={param.id} className="hover:bg-slate-800/40 transition-colors">
                     <td className="py-3 px-4 font-medium text-slate-300">
@@ -87,11 +166,11 @@ export const ClusterConfigView: React.FC<ClusterConfigViewProps> = ({
                       {param.dynamicApply ? (
                         <span className="text-emerald-400 font-mono text-[11px] flex items-center gap-1">
                           <CheckCircle2 className="w-3.5 h-3.5" />
-                          动态热生效 (无需重启)
+                          {clusterConfigApplyLabel(param.dynamicApply)}
                         </span>
                       ) : (
                         <span className="text-amber-400 font-mono text-[11px]">
-                          需平滑滚动重启生效
+                          {clusterConfigApplyLabel(param.dynamicApply)}
                         </span>
                       )}
                     </td>
@@ -125,8 +204,19 @@ export const ClusterConfigView: React.FC<ClusterConfigViewProps> = ({
                   </tr>
                 );
               })}
+              {filteredParams.length === 0 && (
+                <tr>
+                  <td colSpan={8} className="py-10 px-4 text-center text-slate-500">
+                    没有符合当前筛选条件的配置参数，可放宽搜索或筛选条件后重试
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
+        </div>
+        <div className="px-4 py-2.5 border-t border-slate-800 text-[11px] text-slate-500 flex items-center justify-between">
+          <span>共 {params.length} 项全局参数，当前显示 {filteredParams.length} 项</span>
+          <span>已调优 {summary.modifiedTotal} 项 · 动态热生效 {summary.dynamicTotal} 项</span>
         </div>
       </div>
 
