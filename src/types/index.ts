@@ -279,6 +279,23 @@ export interface StorageDevice {
   rebuildProgress?: number;
 }
 
+// 存储监控页：状态与类型筛选取值（all 表示不筛选），以及筛选后汇总口径
+export type StorageStatusFilter = 'all' | HardwareStatus;
+export type StorageTypeFilter = 'all' | StorageDevice['type'];
+
+export interface StorageSummary {
+  total: number;
+  healthy: number;
+  rebuilding: number;
+  capacityTB: number;
+  usedTB: number;
+  usageRate: number;
+  totalIops: number;
+  avgReadLatencyMs: number;
+  avgWriteLatencyMs: number;
+  avgHealthScore: number;
+}
+
 export interface NetworkDevice {
   id: string;
   name: string;
