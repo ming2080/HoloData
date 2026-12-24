@@ -296,10 +296,17 @@ export interface StorageSummary {
   avgHealthScore: number;
 }
 
+/** 网络设备角色：核心脊 / 计算区叶 / 边界网关 / 带外管控 */
+export type NetworkRole =
+  | 'Spine Switch'
+  | 'Leaf Switch'
+  | 'Border Gateway'
+  | 'Out-of-band Mgmt';
+
 export interface NetworkDevice {
   id: string;
   name: string;
-  role: 'Spine Switch' | 'Leaf Switch' | 'Border Gateway' | 'Out-of-band Mgmt';
+  role: NetworkRole;
   model: string;
   managementIp: string;
   totalPorts: number;
@@ -865,4 +872,19 @@ export interface HostAccountSummary {
   hostTotal: number; // 涉及主机数（去重）
   updaterTotal: number; // 更新人数（去重）
   latestUpdatedAt: string; // 最近更新时间，无数据时为 --
+}
+
+/** 网络监控汇总：由筛选后网络设备列表实时计算 */
+export interface NetworkSummary {
+  total: number; // 筛选后设备数
+  healthy: number; // 状态正常的设备数
+  byRole: { role: NetworkRole; count: number }[]; // 各角色设备数
+  activePorts: number; // 在线端口合计
+  totalPorts: number; // 端口总数合计
+  portUsageRate: number; // 端口在线率（%，保留一位小数）
+  inboundGbps: number; // 入向流速合计
+  outboundGbps: number; // 出向流速合计（总出口带宽）
+  avgPacketLossRate: number; // 平均丢包率（%）
+  bgpPeers: number; // BGP 活跃对等体合计
+  maxTemperature: number; // 最高工作温度（°C），无数据时为 0
 }

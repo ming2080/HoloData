@@ -8,7 +8,6 @@ import {
 import {
   INITIAL_SERVERS,
   INITIAL_STORAGE,
-  INITIAL_NETWORKS,
   INITIAL_RACKS,
   INITIAL_COMPONENTS,
   INITIAL_TOPICS,
@@ -28,6 +27,7 @@ import {
 } from './data/mockData';
 import { INITIAL_CONFIG_PARAMS } from './data/clusterConfig';
 import { INITIAL_COMPUTE_JOBS } from './data/computeEngine';
+import { INITIAL_NETWORKS } from './data/networkMonitor';
 
 // Layout
 import { Header } from './components/layout/Header';
