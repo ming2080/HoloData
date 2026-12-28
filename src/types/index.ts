@@ -212,6 +212,8 @@ export interface MenuGroup {
 
 export type HardwareStatus = 'normal' | 'warning' | 'critical' | 'offline';
 
+export type ServerRole = 'Master' | 'Compute-Worker' | 'Storage-Worker' | 'GPU-AI' | 'Gateway';
+
 export interface ServerNode {
   id: string;
   hostname: string;
@@ -220,7 +222,7 @@ export interface ServerNode {
   rack: string;
   rackUnit: string;
   model: string;
-  role: 'Master' | 'Compute-Worker' | 'Storage-Worker' | 'GPU-AI' | 'Gateway';
+  role: ServerRole;
   cpuModel: string;
   cpuCores: number;
   cpuUsage: number;
@@ -887,4 +889,29 @@ export interface NetworkSummary {
   avgPacketLossRate: number; // 平均丢包率（%）
   bgpPeers: number; // BGP 活跃对等体合计
   maxTemperature: number; // 最高工作温度（°C），无数据时为 0
+}
+
+
+/** 物理服务器监控页：角色、状态与负载档位筛选取值（all 表示不筛选） */
+export type ServerRoleFilter = 'all' | ServerRole;
+export type ServerStatusFilter = 'all' | HardwareStatus;
+export type ServerLoadFilter = 'all' | 'high' | 'medium' | 'low';
+export type ServerSortField = 'cpuUsage' | 'cpuTemp' | 'hostname';
+
+/** 物理服务器监控汇总：由筛选后服务器列表实时计算 */
+export interface ServerSummary {
+  total: number; // 筛选后服务器数
+  healthy: number; // 健康服务器数
+  warning: number; // 预警服务器数
+  critical: number; // 临界故障服务器数
+  byRole: { role: ServerRole; count: number }[]; // 各角色服务器数
+  rackTotal: number; // 涉及机柜数（去重）
+  avgCpuUsage: number; // 平均 CPU 负载（%）
+  highLoad: number; // 高负载服务器数
+  avgCpuTemp: number; // 平均核心温度（°C）
+  maxCpuTemp: number; // 最高核心温度（°C），无数据时为 0
+  memUsedGB: number; // 内存已用合计（GB）
+  memTotalGB: number; // 内存总量合计（GB）
+  memUsageRate: number; // 内存占用率（%）
+  totalPowerWatts: number; // 整机功耗合计（W）
 }

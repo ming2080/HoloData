@@ -1,19 +1,26 @@
 import React, { useState, useMemo } from 'react';
+import { ArrowUpDown, LayoutGrid, List, Plus } from 'lucide-react';
 import {
-  Server,
-  Search,
-  Filter,
-  Cpu,
-  Activity,
-  Thermometer,
-  Zap,
-  Terminal,
-  ArrowUpDown,
-  LayoutGrid,
-  List,
-  Plus,
-} from 'lucide-react';
-import { ServerNode, HardwareStatus } from '../../types';
+  CPU_TEMP_CRITICAL,
+  CPU_TEMP_WARNING,
+  CPU_USAGE_CRITICAL,
+  CPU_USAGE_WARNING,
+  SERVER_STATUS_LABELS,
+  filterServers,
+  getServerRackOptions,
+  sortServers,
+  summarizeServers,
+} from '../../data/serverMonitor';
+import { ServerFilterToolbar } from '../../components/hardware/ServerFilterToolbar';
+import { ServerSummaryStrip } from '../../components/hardware/ServerSummaryStrip';
+import type {
+  HardwareStatus,
+  ServerLoadFilter,
+  ServerNode,
+  ServerRoleFilter,
+  ServerSortField,
+  ServerStatusFilter,
+} from '../../types';
 
 interface ServerMonitorViewProps {
   servers: ServerNode[];
@@ -27,34 +34,27 @@ export const ServerMonitorView: React.FC<ServerMonitorViewProps> = ({
   onCreateWorkOrderForServer,
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
-  const [roleFilter, setRoleFilter] = useState<string>('all');
-  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [roleFilter, setRoleFilter] = useState<ServerRoleFilter>('all');
+  const [statusFilter, setStatusFilter] = useState<ServerStatusFilter>('all');
+  const [rackFilter, setRackFilter] = useState<string>('all');
+  const [loadFilter, setLoadFilter] = useState<ServerLoadFilter>('all');
   const [viewMode, setViewMode] = useState<'table' | 'grid'>('table');
-  const [sortField, setSortField] = useState<'cpuUsage' | 'cpuTemp' | 'hostname'>('cpuUsage');
+  const [sortField, setSortField] = useState<ServerSortField>('cpuUsage');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
 
-  const filteredServers = useMemo(() => {
-    return servers
-      .filter((s) => {
-        const matchesSearch =
-          s.hostname.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          s.ip.includes(searchTerm) ||
-          s.rack.toLowerCase().includes(searchTerm.toLowerCase());
-        const matchesRole = roleFilter === 'all' || s.role === roleFilter;
-        const matchesStatus = statusFilter === 'all' || s.status === statusFilter;
-        return matchesSearch && matchesRole && matchesStatus;
-      })
-      .sort((a, b) => {
-        let valA = a[sortField];
-        let valB = b[sortField];
-        if (typeof valA === 'string') {
-          return sortOrder === 'asc'
-            ? (valA as string).localeCompare(valB as string)
-            : (valB as string).localeCompare(valA as string);
-        }
-        return sortOrder === 'asc' ? (valA as number) - (valB as number) : (valB as number) - (valA as number);
-      });
-  }, [servers, searchTerm, roleFilter, statusFilter, sortField, sortOrder]);
+  const rackOptions = useMemo(() => getServerRackOptions(servers), [servers]);
+
+  const filteredServers = useMemo(
+    () =>
+      sortServers(
+        filterServers(servers, { searchTerm, roleFilter, statusFilter, rackFilter, loadFilter }),
+        sortField,
+        sortOrder,
+      ),
+    [servers, searchTerm, roleFilter, statusFilter, rackFilter, loadFilter, sortField, sortOrder],
+  );
+
+  const summary = useMemo(() => summarizeServers(filteredServers), [filteredServers]);
 
   const getStatusBadge = (status: HardwareStatus) => {
     switch (status) {
@@ -76,7 +76,9 @@ export const ServerMonitorView: React.FC<ServerMonitorViewProps> = ({
         <div>
           <h2 className="text-lg font-bold text-slate-100 flex items-center gap-2">
             <span>物理服务器硬件监控</span>
-            <span className="text-xs font-normal text-slate-400">· 256 台高密算力节点硬件健康度</span>
+            <span className="text-xs font-normal text-slate-400">
+              · {servers.length} 台高密算力节点硬件健康度 · 当前筛选 {filteredServers.length} 台
+            </span>
           </h2>
           <p className="text-xs text-slate-400 mt-0.5">
             监控主板芯片组、双路 CPU 核心温度、内存条阵列、热插拔风扇转速与 IPMI 带外状态
@@ -108,55 +110,23 @@ export const ServerMonitorView: React.FC<ServerMonitorViewProps> = ({
         </div>
       </div>
 
+      {/* Summary Strip */}
+      <ServerSummaryStrip summary={summary} />
+
       {/* Filter and Search Bar */}
-      <div className="p-4 rounded-xl bg-slate-900/90 border border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
-        {/* Search */}
-        <div className="relative flex-1 max-w-sm">
-          <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-500" />
-          <input
-            type="text"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="搜索主机名、物理机 IP (如 10.120)、机架号..."
-            className="w-full pl-9 pr-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-cyan-500"
-          />
-        </div>
-
-        {/* Filters */}
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Role Filter */}
-          <div className="flex items-center gap-1.5">
-            <span className="text-slate-400">角色类型:</span>
-            <select
-              value={roleFilter}
-              onChange={(e) => setRoleFilter(e.target.value)}
-              className="bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-slate-200 focus:outline-none focus:border-cyan-500"
-            >
-              <option value="all">全部角色</option>
-              <option value="Master">Master 主控</option>
-              <option value="Compute-Worker">Compute 计算</option>
-              <option value="Storage-Worker">Storage 存储</option>
-              <option value="GPU-AI">GPU-AI 智算</option>
-              <option value="Gateway">Gateway 网关</option>
-            </select>
-          </div>
-
-          {/* Status Filter */}
-          <div className="flex items-center gap-1.5">
-            <span className="text-slate-400">硬件状态:</span>
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-slate-200 focus:outline-none focus:border-cyan-500"
-            >
-              <option value="all">全部状态</option>
-              <option value="normal">健康正常</option>
-              <option value="warning">负载预警</option>
-              <option value="critical">故障临界</option>
-            </select>
-          </div>
-        </div>
-      </div>
+      <ServerFilterToolbar
+        searchTerm={searchTerm}
+        onSearchChange={setSearchTerm}
+        roleFilter={roleFilter}
+        onRoleChange={setRoleFilter}
+        statusFilter={statusFilter}
+        onStatusChange={setStatusFilter}
+        rackFilter={rackFilter}
+        onRackChange={setRackFilter}
+        rackOptions={rackOptions}
+        loadFilter={loadFilter}
+        onLoadChange={setLoadFilter}
+      />
 
       {/* Content: Table or Grid */}
       {viewMode === 'table' ? (
@@ -238,9 +208,9 @@ export const ServerMonitorView: React.FC<ServerMonitorViewProps> = ({
                         <div className="flex items-center gap-2">
                           <span
                             className={
-                              srv.cpuUsage > 85
+                              srv.cpuUsage > CPU_USAGE_CRITICAL
                                 ? 'text-rose-400 font-bold'
-                                : srv.cpuUsage > 70
+                                : srv.cpuUsage > CPU_USAGE_WARNING
                                 ? 'text-amber-400 font-medium'
                                 : 'text-slate-200'
                             }
@@ -251,7 +221,7 @@ export const ServerMonitorView: React.FC<ServerMonitorViewProps> = ({
                         <div className="w-16 bg-slate-800 rounded-full h-1 mt-1 overflow-hidden">
                           <div
                             className={`h-full ${
-                              srv.cpuUsage > 85 ? 'bg-rose-500' : srv.cpuUsage > 70 ? 'bg-amber-500' : 'bg-cyan-500'
+                              srv.cpuUsage > CPU_USAGE_CRITICAL ? 'bg-rose-500' : srv.cpuUsage > CPU_USAGE_WARNING ? 'bg-amber-500' : 'bg-cyan-500'
                             }`}
                             style={{ width: `${srv.cpuUsage}%` }}
                           />
@@ -260,9 +230,9 @@ export const ServerMonitorView: React.FC<ServerMonitorViewProps> = ({
                       <td className="py-3 px-4 font-mono tabular-nums">
                         <span
                           className={
-                            srv.cpuTemp > 75
+                            srv.cpuTemp > CPU_TEMP_CRITICAL
                               ? 'text-rose-400 font-bold'
-                              : srv.cpuTemp > 60
+                              : srv.cpuTemp > CPU_TEMP_WARNING
                               ? 'text-amber-400'
                               : 'text-slate-300'
                           }
@@ -279,7 +249,7 @@ export const ServerMonitorView: React.FC<ServerMonitorViewProps> = ({
                       </td>
                       <td className="py-3 px-4">
                         <span className={`text-[11px] px-2 py-0.5 rounded border font-medium ${getStatusBadge(srv.status)}`}>
-                          {srv.status === 'normal' ? '健康' : srv.status === 'warning' ? '预警' : '临界故障'}
+                          {SERVER_STATUS_LABELS[srv.status]}
                         </span>
                       </td>
                       <td className="py-3 px-4 text-right">
@@ -325,7 +295,7 @@ export const ServerMonitorView: React.FC<ServerMonitorViewProps> = ({
                   </div>
                 </div>
                 <span className={`text-[10px] px-2 py-0.5 rounded border font-medium ${getStatusBadge(srv.status)}`}>
-                  {srv.status === 'normal' ? '正常' : srv.status === 'warning' ? '预警' : '临界'}
+                  {SERVER_STATUS_LABELS[srv.status]}
                 </span>
               </div>
 
@@ -336,7 +306,7 @@ export const ServerMonitorView: React.FC<ServerMonitorViewProps> = ({
                 </div>
                 <div>
                   <span className="text-slate-500 block text-[10px]">核心温度</span>
-                  <span className={srv.cpuTemp > 75 ? 'text-rose-400 font-bold' : 'text-slate-200'}>
+                  <span className={srv.cpuTemp > CPU_TEMP_CRITICAL ? 'text-rose-400 font-bold' : 'text-slate-200'}>
                     {srv.cpuTemp.toFixed(1)}°C
                   </span>
                 </div>
@@ -360,6 +330,11 @@ export const ServerMonitorView: React.FC<ServerMonitorViewProps> = ({
           ))}
         </div>
       )}
+      <div className="text-[11px] text-slate-500 font-mono">
+        共 {summary.total} / {servers.length} 台 · 健康 {summary.healthy} 台 · 预警 {summary.warning} 台 ·
+        临界故障 {summary.critical} 台 · 平均 CPU 负载 {summary.avgCpuUsage.toFixed(1)}% · 功耗合计{' '}
+        {summary.totalPowerWatts}W
+      </div>
     </div>
   );
 };
