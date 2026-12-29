@@ -915,3 +915,24 @@ export interface ServerSummary {
   memUsageRate: number; // 内存占用率（%）
   totalPowerWatts: number; // 整机功耗合计（W）
 }
+
+/** 机房机架页：机柜健康与配电负荷档位筛选取值（all 表示不筛选） */
+export type RackHealthFilter = 'all' | 'normal' | 'warning' | 'critical';
+export type RackLoadFilter = 'all' | 'high' | 'medium' | 'low';
+
+/** 机房机架汇总：由筛选后机柜列表实时计算 */
+export interface RackSummary {
+  total: number; // 筛选后机柜数
+  healthy: number; // 健康机柜数
+  warning: number; // 含预警节点的机柜数
+  critical: number; // 含临界故障节点的机柜数
+  occupiedU: number; // 已占用 U 位合计
+  totalU: number; // U 位总容量合计
+  occupancyRate: number; // 空间占用率（%）
+  powerLoadKW: number; // 配电负荷合计（kW）
+  maxPowerKW: number; // 配电容量合计（kW）
+  powerRate: number; // 配电负荷率（%）
+  avgInletTempC: number; // 冷通道平均送风温度（°C）
+  maxExhaustTempC: number; // 最高热通道排风温度（°C），无数据时为 0
+  alertUnits: number; // 预警与临界故障节点合计
+}
