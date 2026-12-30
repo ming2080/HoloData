@@ -936,3 +936,43 @@ export interface RackSummary {
   maxExhaustTempC: number; // 最高热通道排风温度（°C），无数据时为 0
   alertUnits: number; // 预警与临界故障节点合计
 }
+
+/** 数据库监控页：引擎与实例运行状态口径 */
+export type DatabaseEngineKey = 'mysql' | 'clickhouse' | 'pg';
+export type DatabaseInstanceStatus = 'healthy' | 'warning' | 'critical';
+export type DatabaseEngineFilter = 'all' | DatabaseEngineKey;
+
+/** 数据库监控页实例：基本信息与每秒 SQL / 网络遥测指标 */
+export interface DatabaseTreeItem {
+  id: string;
+  name: string;
+  engine: string;
+  type: DatabaseEngineKey;
+  version: string;
+  status: DatabaseInstanceStatus;
+  uptime: string;
+  startTime: string;
+  portStatus: string;
+  beginPerSec: number;
+  insertPerSec: number;
+  selectPerSec: number;
+  deletePerSec: number;
+  updatePerSec: number;
+  commitPerSec: number;
+  rollbackPerSec: number;
+  bytesReceivedPerSec: number;
+  bytesSentPerSec: number;
+  slowQueryCount: number;
+}
+
+/** 数据库监控汇总：由筛选后实例列表实时计算 */
+export interface DatabaseSummary {
+  total: number; // 筛选后实例数
+  healthy: number; // 正常运行实例数
+  byEngine: { engine: DatabaseEngineKey; count: number }[]; // 各引擎实例数
+  totalQps: number; // 活跃 SQL QPS（增删改查每秒操作数合计）
+  slowQueryTotal: number; // 慢查询条数合计
+  slowQueryInstances: number; // 存在慢查询的实例数
+  inboundMBps: number; // 每秒接收字节合计（MB/s）
+  outboundMBps: number; // 每秒发送字节合计（MB/s）
+}
