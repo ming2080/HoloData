@@ -529,6 +529,8 @@ export interface WorkOrder {
   }[];
 }
 
+export type UserAccountStatus = 'active' | 'suspended' | 'locked';
+
 export interface UserAccount {
   id: string;
   username: string;
@@ -536,10 +538,23 @@ export interface UserAccount {
   email: string;
   department: string;
   role: string;
-  status: 'active' | 'suspended' | 'locked';
+  status: UserAccountStatus;
   mfaEnabled: boolean;
   lastLogin: string;
   createdDate: string;
+}
+
+/** 用户账号筛选汇总：全部由筛选后列表实时计算 */
+export interface UserAccountSummary {
+  total: number;
+  activeTotal: number;
+  suspendedTotal: number;
+  lockedTotal: number;
+  mfaEnabledTotal: number;
+  mfaRate: number;
+  departmentTotal: number;
+  roleTotal: number;
+  latestLogin: string;
 }
 
 export interface RolePermission {

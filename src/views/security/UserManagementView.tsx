@@ -1,6 +1,16 @@
-import React, { useState } from 'react';
-import { User, Plus, Search, ShieldCheck, Key, Lock, Unlock } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Plus, ShieldCheck, Lock, Unlock } from 'lucide-react';
 import { UserAccount } from '../../types';
+import {
+  USER_STATUS_META,
+  buildDepartmentFilterOptions,
+  filterUsers,
+  summarizeUsers,
+  type UserMfaFilter,
+  type UserStatusFilter,
+} from '../../data/userManagement';
+import { UserFilterToolbar } from '../../components/security/UserFilterToolbar';
+import { UserSummaryStrip } from '../../components/security/UserSummaryStrip';
 
 interface UserManagementViewProps {
   users: UserAccount[];
@@ -14,15 +24,22 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
   onResetMfa,
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState<UserStatusFilter>('ALL');
+  const [mfaFilter, setMfaFilter] = useState<UserMfaFilter>('ALL');
+  const [departmentFilter, setDepartmentFilter] = useState('ALL');
 
-  const filteredUsers = users.filter((u) => {
-    return (
-      u.fullName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      u.username.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      u.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      u.department.toLowerCase().includes(searchTerm.toLowerCase())
-    );
-  });
+  const departmentOptions = useMemo(() => buildDepartmentFilterOptions(users), [users]);
+  const filteredUsers = useMemo(
+    () =>
+      filterUsers(users, {
+        searchTerm,
+        status: statusFilter,
+        mfa: mfaFilter,
+        department: departmentFilter,
+      }),
+    [users, searchTerm, statusFilter, mfaFilter, departmentFilter],
+  );
+  const summary = useMemo(() => summarizeUsers(filteredUsers), [filteredUsers]);
 
   return (
     <div className="space-y-6">
@@ -47,20 +64,21 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
         </button>
       </div>
 
+      <UserSummaryStrip summary={summary} />
+
       {/* Users Table */}
       <div className="rounded-xl border border-slate-800 bg-slate-900/90 overflow-hidden shadow-sm">
-        <div className="p-4 border-b border-slate-800 flex items-center justify-between text-xs">
-          <div className="relative w-72">
-            <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-500" />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="搜索用户名、姓名、部门或邮箱..."
-              className="w-full pl-9 pr-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-cyan-500"
-            />
-          </div>
-        </div>
+        <UserFilterToolbar
+          searchTerm={searchTerm}
+          onSearchTermChange={setSearchTerm}
+          statusFilter={statusFilter}
+          onStatusFilterChange={setStatusFilter}
+          mfaFilter={mfaFilter}
+          onMfaFilterChange={setMfaFilter}
+          departmentFilter={departmentFilter}
+          onDepartmentFilterChange={setDepartmentFilter}
+          departmentOptions={departmentOptions}
+        />
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
@@ -101,13 +119,9 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                   </td>
                   <td className="py-3 px-4">
                     <span
-                      className={`text-[11px] px-2 py-0.5 rounded border font-medium ${
-                        user.status === 'active'
-                          ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20'
-                          : 'text-rose-400 bg-rose-500/10 border-rose-500/20'
-                      }`}
+                      className={`text-[11px] px-2 py-0.5 rounded border font-medium ${USER_STATUS_META[user.status].badgeClass}`}
                     >
-                      {user.status === 'active' ? '正常激活' : '已锁定'}
+                      {USER_STATUS_META[user.status].label}
                     </span>
                   </td>
                   <td className="py-3 px-4 text-right">
@@ -134,8 +148,19 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                   </td>
                 </tr>
               ))}
+              {filteredUsers.length === 0 && (
+                <tr>
+                  <td colSpan={8} className="py-10 px-4 text-center text-slate-500">
+                    无符合当前筛选条件的用户账号
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
+        </div>
+        <div className="px-4 py-2.5 border-t border-slate-800 text-[11px] font-mono text-slate-500">
+          共 {users.length} 个账号，当前筛选显示 {filteredUsers.length} 个 · MFA 使能率{' '}
+          {summary.mfaRate}%
         </div>
       </div>
     </div>
