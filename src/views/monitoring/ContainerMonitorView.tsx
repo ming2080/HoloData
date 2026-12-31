@@ -1,5 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { ContainerWorkload } from '../../types';
+import { ContainerCpuFilter, ContainerWorkload } from '../../types';
+import {
+  CONTAINER_DISK_IO_SPECTRUM,
+  CONTAINER_MONITOR_DATA,
+  buildNamespaceFilterOptions,
+  filterContainers,
+  summarizeContainers,
+} from '../../data/containerMonitor';
+import { ContainerFilterToolbar } from '../../components/monitoring/ContainerFilterToolbar';
+import { ContainerSummaryStrip } from '../../components/monitoring/ContainerSummaryStrip';
 import {
   Boxes, Box, Search, RefreshCw, ChevronRight, Activity, Cpu,
   HardDrive, Network, Terminal, RotateCw, CheckCircle2, ShieldCheck,
@@ -14,101 +23,6 @@ interface Props {
   onRefresh?: () => void;
 }
 
-interface ContainerDetailItem {
-  id: string;
-  name: string;
-  containerId: string;
-  startTime: string;
-  uptime: string;
-  namespace: string;
-  ip: string;
-  image: string;
-  cpuUsage: number; // e.g. 35
-  cpuIdle: number; // e.g. 65
-  memTotal: number; // e.g. 36
-  memUsed: number; // e.g. 8
-  memIdle: number; // e.g. 28
-  netIn: number; // e.g. 50.6
-  netOut: number; // e.g. 50.6
-  diskUsed: number; // e.g. 120
-  diskFree: number; // e.g. 120
-  diskTotal: number; // e.g. 240
-  processes: number; // e.g. 11
-  runningProc: number; // e.g. 8
-  users: number; // e.g. 123
-}
-
-const CONTAINER_MONITOR_DATA: ContainerDetailItem[] = [
-  {
-    id: 'cnt-01',
-    name: 'hologram-k8s-pod-01',
-    containerId: 'cnt-20261109-8842',
-    startTime: '2026-11-06 08:30:00',
-    uptime: '3天 08小时 40分',
-    namespace: 'hologram-prod',
-    ip: '10.244.1.42',
-    image: 'registry.hologram.io/core/gateway:v2.4.1',
-    cpuUsage: 35,
-    cpuIdle: 65,
-    memTotal: 36,
-    memUsed: 8,
-    memIdle: 28,
-    netIn: 50.6,
-    netOut: 50.6,
-    diskUsed: 120,
-    diskFree: 120,
-    diskTotal: 240,
-    processes: 11,
-    runningProc: 8,
-    users: 123,
-  },
-  {
-    id: 'cnt-02',
-    name: 'hologram-etl-spark-01',
-    containerId: 'cnt-20261109-9912',
-    startTime: '2026-11-07 14:15:00',
-    uptime: '2天 02小时 55分',
-    namespace: 'hologram-ai',
-    ip: '10.244.2.18',
-    image: 'registry.hologram.io/ai/spark-master:3.5.0',
-    cpuUsage: 48,
-    cpuIdle: 52,
-    memTotal: 64,
-    memUsed: 24,
-    memIdle: 40,
-    netIn: 128.4,
-    netOut: 96.2,
-    diskUsed: 310,
-    diskFree: 190,
-    diskTotal: 500,
-    processes: 24,
-    runningProc: 18,
-    users: 85,
-  },
-  {
-    id: 'cnt-03',
-    name: 'clickhouse-shard-01-replica-0',
-    containerId: 'cnt-20261109-3304',
-    startTime: '2026-11-08 10:00:00',
-    uptime: '1天 07小时 10分',
-    namespace: 'hologram-middleware',
-    ip: '10.244.3.92',
-    image: 'registry.hologram.io/db/clickhouse:24.3-lts',
-    cpuUsage: 62,
-    cpuIdle: 38,
-    memTotal: 128,
-    memUsed: 72,
-    memIdle: 56,
-    netIn: 210.8,
-    netOut: 184.5,
-    diskUsed: 1200,
-    diskFree: 800,
-    diskTotal: 2000,
-    processes: 36,
-    runningProc: 30,
-    users: 210,
-  },
-];
 
 export const ContainerMonitorView: React.FC<Props> = ({
   containers,
@@ -118,6 +32,8 @@ export const ContainerMonitorView: React.FC<Props> = ({
 }) => {
   const [activeSubTab, setActiveSubTab] = useState<'data' | 'stats'>(initialSubTab);
   const [searchTerm, setSearchTerm] = useState('');
+  const [namespaceFilter, setNamespaceFilter] = useState('ALL');
+  const [cpuFilter, setCpuFilter] = useState<ContainerCpuFilter>('all');
   const [selectedId, setSelectedId] = useState<string>('cnt-01');
 
   useEffect(() => {
@@ -126,12 +42,15 @@ export const ContainerMonitorView: React.FC<Props> = ({
     }
   }, [initialSubTab]);
 
-  const selectedItem = CONTAINER_MONITOR_DATA.find(c => c.id === selectedId) || CONTAINER_MONITOR_DATA[0];
-
-  const filteredItems = CONTAINER_MONITOR_DATA.filter(item =>
-    item.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    item.containerId.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredItems = filterContainers(CONTAINER_MONITOR_DATA, {
+    searchTerm,
+    namespace: namespaceFilter,
+    cpu: cpuFilter,
+  });
+  const summary = summarizeContainers(filteredItems);
+  const namespaceOptions = buildNamespaceFilterOptions(CONTAINER_MONITOR_DATA);
+  const selectedItem =
+    filteredItems.find(c => c.id === selectedId) || filteredItems[0] || CONTAINER_MONITOR_DATA[0];
 
   return (
     <div className="space-y-4">
@@ -170,6 +89,8 @@ export const ContainerMonitorView: React.FC<Props> = ({
         <ContainerMonitorStatsView containers={containers} onRefresh={onRefresh} />
       ) : (
         /* Main Workspace: Left 容器列表 + Right Modern Telemetry Panels */
+        <>
+        <ContainerSummaryStrip summary={summary} />
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
 
           {/* ========================================================================= */}
@@ -182,21 +103,19 @@ export const ContainerMonitorView: React.FC<Props> = ({
                 容器列表
               </span>
               <span className="text-[10px] font-mono text-cyan-400 px-1.5 py-0.5 rounded bg-cyan-500/10 border border-cyan-500/20">
-                {CONTAINER_MONITOR_DATA.length} 实例
+                {filteredItems.length} / {CONTAINER_MONITOR_DATA.length} 实例
               </span>
             </div>
 
-            {/* Search Bar */}
-            <div className="relative">
-              <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-slate-400" />
-              <input
-                type="text"
-                placeholder="请输入名称"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cyan-500"
-              />
-            </div>
+            <ContainerFilterToolbar
+              searchTerm={searchTerm}
+              onSearchChange={setSearchTerm}
+              namespace={namespaceFilter}
+              namespaceOptions={namespaceOptions}
+              onNamespaceChange={setNamespaceFilter}
+              cpu={cpuFilter}
+              onCpuChange={setCpuFilter}
+            />
 
             {/* Tree Nodes List */}
             <div className="space-y-1 font-mono text-xs pt-1">
@@ -206,6 +125,9 @@ export const ContainerMonitorView: React.FC<Props> = ({
               </div>
 
               <div className="pl-3 space-y-1">
+                {filteredItems.length === 0 && (
+                  <div className="px-3 py-2 text-slate-500">无符合筛选条件的容器</div>
+                )}
                 {filteredItems.map((item) => (
                   <button
                     key={item.id}
@@ -218,7 +140,10 @@ export const ContainerMonitorView: React.FC<Props> = ({
                   >
                     <div className="flex items-center gap-2 truncate">
                       <span className={`w-2 h-2 rounded-full ${selectedId === item.id ? 'bg-cyan-400 animate-pulse' : 'bg-slate-600'}`} />
-                      <span className="truncate">{item.name}</span>
+                      <span className="truncate">
+                        {item.name}
+                        <span className="block text-[10px] text-slate-500">{item.namespace} · CPU {item.cpuUsage}%</span>
+                      </span>
                     </div>
                     <ChevronRight className={`w-3.5 h-3.5 text-slate-500 ${selectedId === item.id ? 'text-cyan-300' : ''}`} />
                   </button>
@@ -227,7 +152,7 @@ export const ContainerMonitorView: React.FC<Props> = ({
             </div>
 
             <div className="pt-2 text-[10px] text-slate-500 font-mono border-t border-slate-800/80 flex justify-between">
-              <span>状态: 全量在线</span>
+              <span>筛选后 {summary.total} 个 · 高负载 {summary.highLoad} 个</span>
               <span className="text-emerald-400">cgroup v2 纳管</span>
             </div>
           </div>
@@ -390,7 +315,7 @@ export const ContainerMonitorView: React.FC<Props> = ({
                 </div>
 
                 <div className="pt-2 text-[10px] text-slate-500 font-mono border-t border-slate-800/60 flex justify-between">
-                  <span>空闲率: {selectedItem.cpuIdle}%</span>
+                  <span>内存空闲率: {selectedItem.memTotal === 0 ? 0 : Math.round((selectedItem.memIdle / selectedItem.memTotal) * 100)}%</span>
                   <span className="text-emerald-400">OOM 风险低</span>
                 </div>
               </div>
@@ -494,7 +419,7 @@ export const ContainerMonitorView: React.FC<Props> = ({
                   <div className="sm:col-span-7 space-y-1">
                     <span className="text-xs text-slate-400 font-mono block">磁盘 I/O 速率 (MB/s 实时频谱)</span>
                     <div className="h-20 bg-slate-950 rounded-lg border border-slate-800 p-2 flex items-end justify-between gap-1.5">
-                      {[24, 45, 30, 68, 52, 85, 40, 72, 95, 60, 38, 50].map((v, i) => (
+                      {CONTAINER_DISK_IO_SPECTRUM.map((v, i) => (
                         <div key={i} className="flex-1 bg-slate-900 h-full rounded-t flex items-end">
                           <div
                             className="w-full bg-gradient-to-t from-purple-600 to-cyan-400 rounded-t transition-all duration-300 hover:brightness-125"
@@ -551,6 +476,7 @@ export const ContainerMonitorView: React.FC<Props> = ({
           </div>
 
         </div>
+        </>
       )}
     </div>
   );

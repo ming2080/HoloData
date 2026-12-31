@@ -991,3 +991,47 @@ export interface DatabaseSummary {
   inboundMBps: number; // 每秒接收字节合计（MB/s）
   outboundMBps: number; // 每秒发送字节合计（MB/s）
 }
+
+/** 容器监控页：CPU 负载档位筛选取值（all 表示不筛选） */
+export type ContainerCpuFilter = 'all' | 'high' | 'medium' | 'low';
+
+/** 容器监控页实例：基础信息与 CPU / 内存 / 网络 / 磁盘 / 进程遥测 */
+export interface ContainerDetailItem {
+  id: string;
+  name: string;
+  containerId: string;
+  startTime: string;
+  uptime: string;
+  namespace: string;
+  ip: string;
+  image: string;
+  cpuUsage: number; // CPU 使用率（%）
+  cpuIdle: number; // CPU 空闲率（%）
+  memTotal: number; // 内存总量（GB）
+  memUsed: number; // 内存已用（GB）
+  memIdle: number; // 内存剩余（GB）
+  netIn: number; // 入口流量（MBPS）
+  netOut: number; // 出口流量（MBPS）
+  diskUsed: number; // 磁盘已用（GB）
+  diskFree: number; // 磁盘可用（GB）
+  diskTotal: number; // 磁盘总量（GB）
+  processes: number; // 当前进程数
+  runningProc: number; // 运行进程数
+  users: number; // 登录用户数
+}
+
+/** 容器监控汇总：由筛选后容器列表实时计算 */
+export interface ContainerSummary {
+  total: number;
+  namespaceTotal: number;
+  avgCpuUsage: number;
+  highLoad: number;
+  memUsedGB: number;
+  memTotalGB: number;
+  memUsageRate: number;
+  netInTotal: number;
+  netOutTotal: number;
+  diskUsageRate: number;
+  processTotal: number;
+  runningProcTotal: number;
+}
